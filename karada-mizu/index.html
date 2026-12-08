@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>わが家の水 3分チェック</title>
+<meta name="claude:search" content="わが家の水 3分チェック。飲み水や料理の水について5つの質問に答えると、その家に合った水の見直し方が3つ表示される診断ページ。白い背景に水色の、スマホ向けの質問フォーム。水の診断、水えらびチェック。">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffffff;--ink:#14202e;--sub:#5b6b7d;--line:#dfe7ef;--blue:#1877c9;--soft:#eef6fd;--gold:#b97a00;
+--f:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;color-scheme:light}
+/* 1画面に1問。答えると次へ進み、最後に結果と次の一歩を出す */
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f);font-weight:500;line-height:1.75;font-size:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.wrap{max-width:520px;margin:0 auto;padding:28px 20px 60px}
+.brand{font-size:13px;font-weight:700;color:var(--blue);letter-spacing:.12em}
+h1{font-size:28px;font-weight:900;line-height:1.35;margin:6px 0 10px;text-wrap:balance}
+.lead{color:var(--sub);margin:0 0 22px}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:0 0 8px}
+.bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .3s}
+.step{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;margin-bottom:18px}
+h2{font-size:22px;font-weight:900;line-height:1.45;margin:0 0 16px;text-wrap:balance}
+.opts{display:flex;flex-direction:column;gap:10px}
+.opt{font:inherit;font-weight:700;text-align:left;padding:15px 16px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.opt:hover{border-color:var(--blue);background:var(--soft)}
+.opt:focus-visible,.cta:focus-visible,.back:focus-visible{outline:3px solid #9cc8ef;outline-offset:2px}
+.back{font:inherit;font-size:14px;color:var(--sub);background:none;border:0;padding:14px 0;cursor:pointer;text-decoration:underline}
+.cta{display:block;width:100%;font:inherit;font-weight:900;font-size:17px;text-align:center;text-decoration:none;padding:16px;border-radius:12px;border:0;background:var(--blue);color:#fff;cursor:pointer}
+.type{font-size:13px;font-weight:700;color:var(--blue);letter-spacing:.08em}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+.card b{display:block;font-weight:900;font-size:17px;margin-bottom:4px}
+.card .n{color:var(--gold);font-weight:900;margin-right:6px}
+.fig{background:var(--soft);border-radius:14px;padding:16px 18px;margin:16px 0}
+.fig strong{font-size:30px;font-weight:900;color:var(--blue);font-variant-numeric:tabular-nums}
+.zoom{border-top:1px solid var(--line);margin-top:26px;padding-top:22px}
+.zoom h3{font-size:19px;font-weight:900;margin:0 0 8px}
+.small{font-size:13px;color:var(--sub);margin-top:12px}
+[hidden]{display:none!important}
+</style>
+<div class="wrap">
+ <div class="brand">からだと水のはなし</div>
+ <section id="start">
+  <h1>わが家の水<br>3分チェック</h1>
+  <p class="lead">5つの質問に答えると、あなたの家に合った「水の見直し方」が3つわかります。</p>
+  <button class="cta" id="go">チェックをはじめる</button>
+  <p class="small">名前や連絡先の入力はありません。</p>
+ </section>
+ <section id="quiz" hidden>
+  <div class="bar"><i id="bi"></i></div><div class="step" id="st"></div>
+  <h2 id="q"></h2><div class="opts" id="o"></div>
+  <button class="back" id="bk">ひとつ前にもどる</button>
+ </section>
+ <section id="res" hidden>
+  <div class="type" id="rt"></div><h1 id="rh"></h1><p class="lead" id="rl"></p>
+  <div id="rf"></div><div id="rc"></div>
+  <div class="zoom">
+   <h3>結果を、30分で一緒に見ませんか</h3>
+   <p>オンライン（Zoom）で、あなたの答えに合わせて水の見直し方をお話しします。無料です。</p>
+   <a class="cta" id="zb" href="#">個別Zoomの空き日時を見る</a>
+   <p class="small">お話の中で、還元水素水をつくる家庭用の整水器のご紹介を含みます。ご紹介するのは、販売会社の登録メンバーです。その場で決める必要はありません。</p>
+   <p class="small">※還元水素水は、腎臓に病気がある方は飲用できません。持病のある方、通院中の方は、医師にご相談ください。</p>
+  </div>
+ </section>
+</div>
+<script>
+// 公開先が決まったら差し替える
+const CONFIG={zoomUrl:'https://liff.line.me/2013055730-N0zRaG4Z', tagUrl:{onaka:'',kazoku:'',ryori:'',okane:''}};
+const Q=[
+ {k:'drink',q:'毎日の飲み水は、どれが多いですか？',o:[['tap','水道水をそのまま'],['filter','浄水器を通した水'],['bottle','ペットボトルの水'],['server','ウォーターサーバー'],['h2','水素水などを買っている']]},
+ {k:'cups',q:'1日に飲む水は、コップ何杯くらいですか？',o:[['low','2杯以下'],['mid','3〜5杯'],['high','6杯以上']]},
+ {k:'cook',q:'ご飯やだしに使う水は？',o:[['tap','水道水'],['filter','浄水器を通した水'],['bottle','買った水']]},
+ {k:'cost',q:'水にかけているお金は、月にどれくらいですか？',o:[[0,'ほとんど0円'],[1500,'2,000円くらいまで'],[3500,'2,000〜5,000円'],[6000,'5,000円以上']]},
+ {k:'care',q:'いま、いちばん気になるのは？',o:[['onaka','自分のおなかの調子'],['kazoku','家族の健康'],['ryori','毎日のご飯をおいしくしたい'],['okane','水代・ゴミ・運ぶ手間']]}
+];
+const R={
+ onaka:{t:'おなかをいたわるタイプ',h:'飲む水を、毎日の味方に',l:'食事や睡眠と同じように、毎日飲む水も見直せるところです。',
+  c:[['水は一気に飲まず、朝・昼・夜に分ける','1日コップ3〜5杯を目安に、こまめに飲みます。'],['水の「性質」で選ぶ','アルカリ性で水素をふくむ還元水素水は、胃もたれや胃の不快感をやわらげ、お通じを良好にする水です。'],['続けられる形にする','続けて飲むことが前提です。買い置きが切れない、手間がかからない形を選びます。']]},
+ kazoku:{t:'家族の健康を預かるタイプ',h:'家じゅうの水を、まとめて見直す',l:'飲み水だけでなく、ご飯やお茶に入る水も、家族の口に入ります。',
+  c:[['まず「量」を足す','厚生労働省は「健康のため水を飲もう」と呼びかけています。目安は、今よりあとコップ2杯です。'],['飲む水と料理の水をそろえる','炊きあがったご飯は、重さの約6割が水です。料理の水も選ぶ対象になります。'],['家族全員が使える形にする','蛇口から出る水なら、子どもも大人も同じ水を、量を気にせず使えます。']]},
+ ryori:{t:'食卓を大事にするタイプ',h:'いつもの料理を、水から変える',l:'食材や道具を替える前に、いちばん量を使う「水」を見直します。',
+  c:[['お米は、最初の水が大事','かわいたお米は、最初にふれた水をよく吸います。とぐ最初の一杯から水を替えます。'],['だしは、やわらかい水で','とても硬い水は、だしに向きません。日本の水道水はもともとやわらかい水です。'],['アルカリ性の水を試す','アルカリ性の水で炊いたご飯は、ねばりが増えて冷やしてもかたくなりにくい、という研究があります。']]},
+ okane:{t:'ムダを減らしたいタイプ',h:'水は「買う」から「つくる」へ',l:'水代は、毎月少しずつ出ていくので、合計が見えにくいお金です。',
+  c:[['1年でいくらか、数字で見る','月の水代を12倍すると、年間の金額がわかります。まず合計を知ることからです。'],['運ぶ手間とゴミも数に入れる','重い水を買って運ぶ時間、ペットボトルを捨てる手間も、毎週かかっています。'],['蛇口から出る形を比べる','家でつくる水は、本体の代金がかかるかわりに、1杯あたりは安くなります。10年で比べます。']]}
+};
+const A={}; let i=0; const $=x=>document.getElementById(x);
+function show(id){['start','quiz','res'].forEach(s=>$(s).hidden=s!==id); window.scrollTo(0,0)}
+function ask(){const q=Q[i]; $('bi').style.width=(i/Q.length*100)+'%'; $('st').textContent=(i+1)+' / '+Q.length; $('q').textContent=q.q; const o=$('o'); o.textContent='';
+ q.o.forEach(([v,l])=>{const b=document.createElement('button'); b.className='opt'; b.textContent=l; b.onclick=()=>{A[q.k]=v; i++; i<Q.length?ask():result()}; o.appendChild(b)}); $('bk').hidden=i===0}
+function result(){const r=R[A.care]; $('rt').textContent='あなたは「'+r.t+'」'; $('rh').textContent=r.h; $('rl').textContent=r.l;
+ const f=$('rf'); f.textContent='';
+ if(A.cost>0){const d=document.createElement('div'); d.className='fig'; const y=A.cost*12; d.innerHTML='いまの水代は、1年でおよそ <strong>'+y.toLocaleString()+'</strong> 円。10年で約 '+(y*10).toLocaleString()+' 円です。<div class="small">選んだ金額の目安（月 '+A.cost.toLocaleString()+' 円）から計算しています。</div>'; f.appendChild(d)}
+ if(A.cups==='low'){const d=document.createElement('div'); d.className='fig'; d.textContent='飲む量が少なめです。まずは、朝起きたときと寝る前に、コップ1杯ずつ足すところから始めてみてください。'; f.appendChild(d)}
+ const c=$('rc'); c.textContent=''; r.c.forEach(([b,p],n)=>{const d=document.createElement('div'); d.className='card'; const bb=document.createElement('b'); const s=document.createElement('span'); s.className='n'; s.textContent=(n+1); bb.append(s,document.createTextNode(b)); const pp=document.createElement('div'); pp.textContent=p; d.append(bb,pp); c.appendChild(d)});
+ $('zb').href=CONFIG.tagUrl[A.care]||CONFIG.zoomUrl; show('res')}
+$('go').onclick=()=>{i=0; show('quiz'); ask()}; $('bk').onclick=()=>{if(i>0){i--; ask()}};
+</script>
+</body></html>
