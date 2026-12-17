@@ -5,7 +5,8 @@
 <title>チーム日報</title>
 <meta name="claude:search" content="チームの毎日の日報を入力し、売上目標までの進み具合を全員で見るスマホ向けアプリ。前日売上と予定を入れると合計と残りを計算し、LINE用の文章を作る。白い背景に朱色のバーの営業トラッカー。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" media="print" onload="this.media='all'">
+<link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com"><link rel="preconnect" href="https://api.line.me"><script async src="https://static.line-scdn.net/liff/edge/2/sdk.js" id="sdk"></script>
 <style>
 :root{color-scheme:light;--bg:#fff;--ink:#1c1917;--sub:#6b625d;--line:#e3dcd8;--soft:#f7f3f1;--hot:#c93a14}
 *{box-sizing:border-box;min-width:0}
@@ -38,6 +39,7 @@ header{display:flex;justify-content:space-between;align-items:center;padding-blo
 <header><h1>チーム日報</h1><button id="gear" class="text">設定</button></header>
 <main>
 <p id="msg" role="status" class="note">読み込んでいます</p>
+<p id="sync" class="note" hidden>最新の記録に更新しています</p>
 
 <style>
 #hero{padding:12px 0 24px}
@@ -237,18 +239,21 @@ let GROUP='';
 let S=null, view='write', touched=false, lastReport=null, busy=false, who=null;
 
 const demo=async()=>{throw new Error('準備中です')};
-async function call(q){
+let READY,goReady,ngReady;READY=new Promise((a,b)=>{goReady=a;ngReady=b});READY.catch(()=>{}); // 最初の読み込み。終わるまで、ほかの送信は待つ
+const keep=r=>{if(r.team&&r.key===periodOf(r.today).key)try{localStorage.setItem('nippo-s',JSON.stringify(r))}catch{}};
+async function call(q,first){
   if(DEMO)return demo(q);
+  if(!first)await READY;
   const r=await fetch(CONFIG.API,{method:'POST',body:JSON.stringify({nippo:1,group:S?S.group:GROUP,...q,idToken:liff.getIDToken()})}).then(x=>x.json());
   if(r.error==='AUTH'){ // ログインの期限切れは1回だけ入り直す
     let again=false;try{again=!sessionStorage.getItem('re');sessionStorage.setItem('re','1')}catch{}
     if(again){liff.logout();location.reload();return new Promise(()=>{})}
     throw new Error('画面を閉じて、もう一度開いてください');
   }
-  if(r.error==='MEMBER')throw new Error('日報グループのメンバーだけが使えます');
+  if(r.error==='MEMBER'){try{localStorage.removeItem('nippo-s')}catch{}throw new Error('日報グループのメンバーだけが使えます')}
   if(r.error)throw new Error(r.error);
   try{sessionStorage.removeItem('re')}catch{}
-  return r;
+  keep(r);return r;
 }
 async function run(f){ if(busy)return; busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);
   try{say('');await f()}catch(e){say(e instanceof TypeError?'通信できませんでした。もう一度押してください。':e.message);scrollTo(0,0)}
@@ -354,7 +359,14 @@ $('prev').onclick=()=>month(-1);$('nextM').onclick=()=>month(1);
 /* 学ぶ */
 const SEG=[['start','準備','はじめにやること'],['work','仕事','仕事は、この4つ'],['event','予定','セミナー・予定'],['rule','ルール','守るルール'],['docs','資料','資料']];
 let seg='start',L=null,ok={};try{ok=JSON.parse(localStorage.getItem('nippo-start'))||{}}catch{}
-const openLearn=k=>run(async()=>{if(!L)L=(await call({action:'learn'})).lessons;seg=k;show('learn');drawLearn()});
+const LK='nippo-l';let fresh=false;
+const openLearn=async k=>{
+  if(!L&&!DEMO)try{L=JSON.parse(localStorage.getItem(LK))}catch{}
+  const load=async()=>{L=(await call({action:'learn'})).lessons;fresh=true;if(!DEMO)try{localStorage.setItem(LK,JSON.stringify(L))}catch{}};
+  if(!L)return run(async()=>{await load();seg=k;show('learn');drawLearn()});
+  seg=k;show('learn');drawLearn();                        // 前に見た内容をすぐ出して、裏で新しくする
+  if(!fresh)try{await load();if(view==='learn')drawLearn()}catch{}
+};
 function drawLearn(){
   const s=SEG.find(x=>x[0]===seg);let a=L.filter(x=>x.kind===s[1]);
   if(seg==='event')a=a.filter(x=>!x.date||x.date>=S.today).sort((x,y)=>(x.date||'9')<(y.date||'9')?-1:1);
@@ -381,16 +393,43 @@ function show(v){
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>b.dataset.v==='learn'?openLearn(seg):show(b.dataset.v));
 $('toTeam').onclick=()=>show('team');$('pBack').onclick=()=>show('team');$('back').onclick=()=>show('write');
 const hot=window.claude?.hot;hot?.snapshot?.(()=>S&&{date:$('date').value,touched,v:F.map(i=>$(i).value)});
-async function start(d){
+const vals=()=>JSON.stringify([$('date').value,...F.map(i=>$(i).value)]);
+let HASH='';
+const route=()=>{const h=location.hash.slice(1)||HASH;h==='conf'?$('gear').click():show(['team','mine'].includes(h)?h:'write');if(SEG.some(x=>x[0]===h))openLearn(h)};
+// 前に開いたときの内容。日にちが変わっていたら「今日」の印だけ消して使う
+function saved(){
   try{
-    if(!DEMO){await new Promise((ok,ng)=>{const s=document.createElement('script');s.src='https://static.line-scdn.net/liff/edge/2/sdk.js';s.onload=ok;s.onerror=()=>ng(new TypeError());document.head.append(s)});
-      await liff.init({liffId:CONFIG.LIFF});if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return}}
-    const ps=new URLSearchParams(location.search),join=ps.get('join');GROUP=ps.get('g')||'';
-    S=await call(join?{action:'state',join}:{action:'state'});$('demo').hidden=!DEMO;document.querySelector('nav').hidden=false;loadForm(S.today,true);
-    if(d?.v){$('date').value=d.date;F.forEach((i,n)=>$(i).value=d.v[n]);touched=d.touched;calc()}
-    const h=location.hash.slice(1);h==='conf'?$('gear').click():show(['team','mine'].includes(h)?h:'write');if(SEG.some(x=>x[0]===h))openLearn(h);
+    const c=JSON.parse(localStorage.getItem('nippo-s')),t=jst();if(!c||!c.me||!c.team||(GROUP&&c.group!==GROUP))return null;
+    if(c.today!==t){if(c.key!==periodOf(t).key)return null;c.today=t;c.team.forEach(m=>{m.today=false;m.rest=false})}
+    return c;
+  }catch{return null}
+}
+async function first(join){
+  if(!DEMO){if(!window.liff)await new Promise((ok,ng)=>{const s=document.createElement('script');s.src='https://static.line-scdn.net/liff/edge/2/sdk.js';s.onload=ok;s.onerror=()=>ng(new TypeError());const p=$('sdk');if(p){p.addEventListener('load',ok);p.addEventListener('error',()=>document.head.append(s))}else document.head.append(s)});
+    await liff.init({liffId:CONFIG.LIFF});if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return new Promise(()=>{})}}
+  const g=GROUP?{group:GROUP}:{};
+  return call(join?{action:'state',join,...g}:{action:'state',...g},true);
+}
+async function start(d){
+  const ps=new URLSearchParams(location.search),st=ps.get('liff.state')||'',q=st?new URLSearchParams(st.split('#')[0].replace(/^[^?]*\?/,'')):ps,join=ps.get('join')||q.get('join');
+  GROUP=ps.get('g')||q.get('g')||'';HASH=(st.split('#')[1]||'');
+  const c=DEMO?null:saved();let before='';
+  if(c){S=c;document.querySelector('nav').hidden=false;loadForm(S.today,true);before=vals();route();$('sync').hidden=false}
+  try{
+    const r=await first(join),had=!!before,same=had&&vals()===before&&r.me.uid===S.me.uid;S=r;goReady();
+    $('demo').hidden=!DEMO;document.querySelector('nav').hidden=false;$('sync').hidden=true;
+    if(!had){loadForm(S.today,true);if(d?.v){$('date').value=d.date;F.forEach((i,n)=>$(i).value=d.v[n]);touched=d.touched;calc()}route()}
+    else{ // 先に出していた画面を、入力中の文字は消さずに新しくする
+      if(same)loadForm(S.today,true);else calc();
+      if(!busy){if(view==='team')drawTeam();if(view==='mine')drawReports([...S.mine],true)}
+      if(view==='sent')drawSend();
+    }
     if(!DEMO)liff.getFriendship().then(f=>{$('friend').hidden=f.friendFlag}).catch(()=>{});
-  }catch(e){say(e instanceof TypeError?'通信できませんでした。画面を開き直してください。':e.message)}
+  }catch(e){
+    ngReady(e);$('sync').hidden=true;
+    if(!(e instanceof TypeError)){let k=null;try{k=localStorage.getItem('nippo-s')}catch{}if(!k){S=null;document.querySelector('nav').hidden=true;['write','sent','team','person','conf','learn'].forEach(x=>$(x).hidden=true)}}
+    say(e instanceof TypeError?'通信できませんでした。画面を開き直してください。':e.message);
+  }
 }
 hot?.ready?hot.ready(start):start(hot?.data);
 }
