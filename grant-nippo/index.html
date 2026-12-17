@@ -58,6 +58,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;back
 .ck{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.ck span{flex:1;overflow-wrap:anywhere}
 .ck button{flex:none;min-width:64px;border:1px solid #b9aea8;border-radius:8px;font-weight:700;font-size:15px}
 .ck [aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}.ck .y[aria-pressed=true]{background:var(--hot);border-color:var(--hot)}
+#zb{background:#eef4fb;border-radius:12px;padding:16px;margin:4px 0 0}#zb h3{margin:0;font-size:16px;color:#1B5FAA}#zb .who{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#zb .who button{border:1px solid #1B5FAA;color:#1B5FAA;border-radius:8px;padding:0 12px;font-weight:700}#zb .who [aria-pressed=true]{background:#1B5FAA;color:#fff}
+#zb ul{margin:6px 0 0;padding-left:1.2em}#zb .zt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}#zb .zt button{white-space:nowrap;border:1px solid #1B5FAA;border-radius:8px;font-weight:700;color:#1B5FAA;font-size:15px}#zb .zt .all{background:#1B5FAA;color:#fff}
 .ck input{width:26px;height:26px;min-height:26px;flex:none;accent-color:var(--hot)}
 </style>
 <div id="write" hidden>
@@ -72,6 +75,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;back
     <p class="note" style="margin:4px 0 8px">「できた」は昨日の動きに、「まだ」は本日の予定に入ります。</p><div id="ckL"></div></section>
   <section><label for="did">昨日の動き</label><textarea id="did" placeholder="1行に1つ"></textarea></section>
   <section><label for="fix">気づき・次に変えること</label><textarea id="fix" style="min-height:76px" placeholder="うまくいったこと、次はこうすること"></textarea></section>
+  <section id="zs" hidden><div id="zb"></div></section>
   <section><label for="plan">本日の予定</label><p class="note" id="lastFix" style="margin-bottom:8px" hidden></p><textarea id="plan" placeholder="1行に1つ"></textarea></section>
   <section><label for="next">今後の動き</label><textarea id="next" style="min-height:76px"></textarea></section>
   <section><label for="must">今日やり切ること</label><textarea id="must" style="min-height:64px" placeholder="これだけは必ずやる、と決めたこと"></textarea></section>
@@ -319,6 +323,27 @@ function drawCk(){$('ckS').hidden=!CK.length;$('ckL').innerHTML=CK.map((c,i)=>`<
 const before=()=>S.mine.find(r=>r.date<$('date').value);
 function base(){const k=periodOf($('date').value).key;return S.mine.find(r=>r.date<$('date').value&&r.key===k)||{first:0,second:0}}
 function saveDraft(){try{localStorage.setItem('nippo-draft',JSON.stringify({date:$('date').value,touched,v:F.map(i=>$(i).value),ck:CK}))}catch{}}
+/* 朝のZoomで決まったことを、日報にそのまま入れる */
+let Z=null,zWho=null;try{zWho=localStorage.getItem('nippo-who')}catch{}
+const nk=s=>nameKey(s).toLowerCase();
+const zMine=()=>{if(!Z)return null;const ws=[...new Set(Z.tasks.map(t=>t.who))];if(zWho&&ws.includes(zWho))return zWho;
+  const me=nk(S.me.name),hit=ws.filter(w=>nk(w)&&(me.includes(nk(w))||nk(w).includes(me)));return hit.length===1?hit[0]:null}; // 1人に決まるときだけ自動。迷うときは本人に選んでもらう
+function drawZoom(){
+  const on=!!Z&&$('date').value===S.today&&(Z.tasks.length||Z.gist.length);$('zs').hidden=!on;if(!on)return;
+  const ws=[...new Set(Z.tasks.map(t=>t.who))],w=zMine(),mine=Z.tasks.filter(t=>t.who===w).map(t=>t.what);
+  $('zb').innerHTML=`<h3>朝のZoomで決まったこと</h3>${Z.title?`<p style="margin-top:4px;font-weight:700">${esc(Z.title)}</p>`:''}
+    ${Z.gist.length?`<p class="note" style="margin-top:10px;font-weight:700">要点</p>${ul(Z.gist)}`:''}
+    ${ws.length?`<p style="margin-top:10px;font-weight:700">${w?esc(w)+'さんのやること':'あなたの名前を選んでください'}</p>${w?'<p class="note">違うときは、下で自分の名前を押してください。</p>':''}<div class="who">${ws.map(x=>`<button data-w="${esc(x)}" aria-pressed="${x===w}">${esc(x)}</button>`).join('')}</div>${w?ul(mine):''}`:''}
+    <div class="zt"><button data-z="g" ${Z.gist.length?'':'disabled'}>要点だけ</button><button data-z="t" ${mine.length?'':'disabled'}>やることだけ</button><button class="all" data-z="a" ${w?'':'disabled'}>全部入れる</button></div>
+    <p class="note" style="margin-top:8px">やることは「本日の予定」、要点は「今後の動き」に入ります。</p>`;
+}
+$('zb').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.w){zWho=b.dataset.w;try{localStorage.setItem('nippo-who',zWho)}catch{}drawZoom();return}
+  const k=b.dataset.z,w=zMine(),n0=lines($('plan').value).length+lines($('next').value).length;
+  if(k!=='g')Z.tasks.filter(t=>t.who===w).forEach(t=>putIn('plan',t.what,true));
+  if(k!=='t')Z.gist.forEach(x=>putIn('next',x,true));
+  saveDraft();const n=lines($('plan').value).length+lines($('next').value).length-n0;b.textContent=n?n+'つ入れました':'入れずみです';setTimeout(drawZoom,1800)};
+const loadZoom=async()=>{try{Z=(await call({action:'zoom'})).zoom;drawZoom()}catch{}};
 function loadForm(date,draft){
   $('date').value=date;$('date').max=S.today;touched=false;
   const r=S.mine.find(x=>x.date===date),b=before();
@@ -328,7 +353,7 @@ function loadForm(date,draft){
   CK=b?[...new Set([...lines(b.must),...lines(b.plan)])].map(t=>{const w=was.find(x=>x.t===t);return{t,ok:w?w.ok:null}}):[];
   if(!r)CK.forEach(c=>{if(dn.includes(c.t))setCk(c,true)});      // 昼間にチェックした分は、はじめから「できた」
   if(draft)try{const d=JSON.parse(localStorage.getItem('nippo-draft'));if(d&&d.date===date){F.forEach((i,n)=>$(i).value=d.v[n]||'');touched=d.touched;if(d.ck)CK.forEach(c=>{const w=d.ck.find(x=>x.t===c.t);if(w)c.ok=w.ok})}}catch{}
-  drawCk();calc();
+  drawCk();calc();drawZoom();
 }
 function calc(){
   const p=periodOf($('date').value),m=Number(p.key.slice(5)),b=base();
@@ -495,6 +520,7 @@ async function start(d){
       if(!busy){if(view==='team')drawTeam();if(view==='mine'&&H.ym===S.today.slice(0,7)){H.rs=S.mine;drawHist()}}
       if(view==='sent')drawSend();
     }
+    loadZoom();
     if(!DEMO)liff.getFriendship().then(f=>{$('friend').hidden=f.friendFlag}).catch(()=>{});
   }catch(e){
     ngReady(e);$('sync').hidden=true;
