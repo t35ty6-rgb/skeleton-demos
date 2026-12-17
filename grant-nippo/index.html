@@ -74,12 +74,14 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;back
   <section><label for="fix">気づき・次に変えること</label><textarea id="fix" style="min-height:76px" placeholder="うまくいったこと、次はこうすること"></textarea></section>
   <section><label for="plan">本日の予定</label><p class="note" id="lastFix" style="margin-bottom:8px" hidden></p><textarea id="plan" placeholder="1行に1つ"></textarea></section>
   <section><label for="next">今後の動き</label><textarea id="next" style="min-height:76px"></textarea></section>
+  <section><label for="must">今日やり切ること</label><textarea id="must" style="min-height:64px" placeholder="これだけは必ずやる、と決めたこと"></textarea></section>
+  <section><label for="say">みんなへ一言</label><textarea id="say" style="min-height:76px" placeholder="伝えたいこと、応援、うれしかったこと"></textarea></section>
   <button class="main" id="save">記録する</button>
   <p style="text-align:center;margin-top:8px"><button class="text" id="rest"></button></p>
 </div>
 
 <div id="sent" hidden>
-  <style>#doneBox{border:2px solid var(--hot);border-radius:12px;padding:20px 16px;margin:12px 0 16px;text-align:center}#doneBox h2{color:var(--hot);font-size:26px}#card{border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;overflow-wrap:anywhere}#card h3{font-size:20px;margin:2px 0 8px}#card .hot{color:var(--hot)}#card .ct{font-size:24px;font-weight:700;margin:6px 0}#card .cb{height:6px;background:#ece7e4;margin:6px 0}#card .cb i{display:block;height:6px;background:var(--hot)}#card .cr{display:flex;justify-content:space-between;margin-top:6px}#card hr{border:0;border-top:1px solid #ece7e4;margin:14px 0}#card ul{margin:6px 0 0;padding-left:1.2em}#card small{color:#6b625d}#send:disabled{background:#8b817b;opacity:1}</style>
+  <style>#doneBox{border:2px solid var(--hot);border-radius:12px;padding:20px 16px;margin:12px 0 16px;text-align:center}#doneBox h2{color:var(--hot);font-size:26px}#card{border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;overflow-wrap:anywhere}#card{overflow:hidden}#card .ch{background:var(--hot);color:#fff;font-weight:700;font-size:15px;margin:-18px -18px 14px;padding:14px 18px}#card h3{font-size:21px;margin:2px 0 0}#card .hot{color:var(--hot)}#card .ct{font-size:24px;font-weight:700;margin:6px 0}#card .cb{height:6px;background:#ece7e4;margin:6px 0}#card .cb i{display:block;height:6px;background:var(--hot)}#card .cr{display:flex;justify-content:space-between;margin-top:6px}#card hr{border:0;border-top:1px solid #ece7e4;margin:14px 0}#card ul{margin:6px 0 0;padding-left:1.2em}#card small{color:#6b625d}#send:disabled{background:#8b817b;opacity:1}</style>
   <div id="doneBox" role="status"><h2 id="sentH"></h2><p id="sentP" style="margin-top:4px"></p></div>
   <button class="main" id="send">グループに送る</button>
   <button class="sub" id="closeApp" style="margin-top:12px" hidden>閉じる</button>
@@ -202,7 +204,7 @@ function buildText(r, m) {
     '合計　' + yen(total) + '円', BAR,
     rest > 0 ? '残　　' + yen(rest) + '円' : '達成🎉　＋' + yen(-rest) + '円', '', '',
     '♡昨日の動き♡', li(r.did), '', '', '♡本日の予定♡', li(r.plan), '', '',
-    '【今後の動き】', lines(r.next).join('\n'), '', ''].concat(lines(r.fix).length ? ['【気づき】', lines(r.fix).join('\n'), '', ''] : [], m.close || DEF_CLOSE).join('\n');
+    '【今後の動き】', lines(r.next).join('\n'), '', ''].concat([['気づき', r.fix], ['今日やり切ること', r.must], ['みんなへ一言', r.say]].reduce(function (a, x) { var l = lines(x[1]); return l.length ? a.concat('【' + x[0] + '】', l.join('\n'), '', '') : a; }, []), m.close || DEF_CLOSE).join('\n');
 }
 // グループに送る短い合図。これを見た公式LINEが、中身ぜんぶをカード（フレックス）で出す
 function cueText(r, m) { var a = r.date.split('-').map(Number); return '【日報】' + a[1] + '月' + a[2] + '日　' + m.name; }
@@ -251,7 +253,7 @@ function parseReport(text, iso) {
     }
     return lines(out.join('\n')).join('\n');
   };
-  r.did = sec(/昨日の動き/); r.plan = sec(/本日の予定/); r.next = sec(/今後の動き/, true); r.fix = sec(/【気づき】/, true);
+  r.did = sec(/昨日の動き/); r.plan = sec(/本日の予定/); r.next = sec(/今後の動き/, true); r.fix = sec(/【気づき】/, true); r.must = sec(/【今日やり切ること】/, true); r.say = sec(/【みんなへ一言】/, true);
   return r;
 }
 
@@ -298,16 +300,16 @@ function drawSend(){
 }
 const ul=l=>`<ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
 const secs=r=>{const c=checks(r),a=[];if(c.length)a.push([`前回の予定　${c.filter(x=>x.ok).length} / ${c.length} できた`,`<p style="margin-top:6px">${c.map(x=>(x.ok?'✓ ':'まだ　')+esc(x.t)).join('<br>')}</p>`]);
-  [['昨日の動き',didRest(r)],['気づき・次に変えること',lines(r.fix)],['本日の予定',lines(r.plan)],['今後の動き',lines(r.next)]].forEach(([h,l])=>{if(l.length)a.push([h,ul(l)])});return a};
+  [['昨日の動き',didRest(r)],['気づき・次に変えること',lines(r.fix)],['本日の予定',lines(r.plan)],['今後の動き',lines(r.next)],['今日やり切ること',lines(r.must)],['みんなへ一言',lines(r.say)]].forEach(([h,l])=>{if(l.length)a.push([h,ul(l)])});return a};
 function drawCard(r){
   const t=r.first+r.second,p=r.goal>0?Math.round(t/r.goal*100):0,mo=Number(r.key.slice(5)),row=(l,v)=>`<div class="cr"><span>${l}</span><span>${yen(v)}円</span></div>`;
-  $('card').innerHTML=`<small>${S.me.company?esc(S.me.company)+'　':''}${jd(r.date)}の日報</small><h3>${esc(S.me.name)}　${esc(S.me.rank||'')}</h3><b class="hot">${esc(r.title||'今月の挑戦')}</b><p class="ct">合計 ${yen(t)}円</p><div class="cb"><i style="width:${Math.max(1,Math.min(100,p))}%"></i></div><small>${p}%${r.goal>t?'　残 '+yen(r.goal-t)+'円':'　達成'}</small>${row('前日売上',r.sales)}${row(mo+'月前半',r.first)}${row(mo+'月後半',r.second)}`+
+  $('card').innerHTML=`<div class="ch">日報　${jd(r.date)}${S.me.company?'　'+esc(S.me.company):''}<h3>${esc(S.me.name)}　${esc(S.me.rank||'')}</h3></div><b class="hot">${esc(r.title||'今月の挑戦')}</b><p class="ct">合計 ${yen(t)}円</p><div class="cb"><i style="width:${Math.max(1,Math.min(100,p))}%"></i></div><small>${p}%${r.goal>t?'　残 '+yen(r.goal-t)+'円':'　達成'}</small>${row('前日売上',r.sales)}${row(mo+'月前半',r.first)}${row(mo+'月後半',r.second)}`+
     secs(r).map(([h,l])=>`<hr><b class="hot">${h}</b>${l}`).join('');
 }
 function openSent(r){lastReport=r;asked=false;$('out').textContent=buildText(r,S.me);const c=cardG();$('card').hidden=$('cardH').hidden=!c;$('out').hidden=!!c;if(c)drawCard(r);show('sent');drawSend()}
 
 /* 入力 */
-const F=['sales','first','second','did','plan','next','fix'];
+const F=['sales','first','second','did','plan','next','fix','must','say'];
 let CK=[];                                                  // 前回の予定 [{t,ok:true/false/null}]
 const DK='nippo-done',dones=()=>{try{const x=JSON.parse(localStorage.getItem(DK));return x&&x.l?x:{l:[]}}catch{return{l:[]}}};
 const putIn=(id,t,on)=>{const l=lines($(id).value),h=l.includes(t);if(on&&!h)l.push(t);$(id).value=(on?l:l.filter(x=>x!==t)).join('\n')};
@@ -321,9 +323,9 @@ function loadForm(date,draft){
   $('date').value=date;$('date').max=S.today;touched=false;
   const r=S.mine.find(x=>x.date===date),b=before();
   if(r){F.forEach(i=>$(i).value=['sales','first','second'].includes(i)?yen(r[i]):r[i]||'');touched=true}
-  else{$('sales').value='0';['did','plan','fix'].forEach(i=>$(i).value='');$('next').value=b?b.next:''}
+  else{$('sales').value='0';['did','plan','fix','must','say'].forEach(i=>$(i).value='');$('next').value=b?b.next:''}
   const was=r?checks(r):[],dn=b&&dones().d===b.date?dones().l:[];
-  CK=b?[...new Set(lines(b.plan))].map(t=>{const w=was.find(x=>x.t===t);return{t,ok:w?w.ok:null}}):[];
+  CK=b?[...new Set([...lines(b.must),...lines(b.plan)])].map(t=>{const w=was.find(x=>x.t===t);return{t,ok:w?w.ok:null}}):[];
   if(!r)CK.forEach(c=>{if(dn.includes(c.t))setCk(c,true)});      // 昼間にチェックした分は、はじめから「できた」
   if(draft)try{const d=JSON.parse(localStorage.getItem('nippo-draft'));if(d&&d.date===date){F.forEach((i,n)=>$(i).value=d.v[n]||'');touched=d.touched;if(d.ck)CK.forEach(c=>{const w=d.ck.find(x=>x.t===c.t);if(w)c.ok=w.ok})}}catch{}
   drawCk();calc();
@@ -351,7 +353,7 @@ $('ckL').onclick=e=>{const a=e.target.dataset;if(!a.i)return;setCk(CK[a.i],a.o==
 $('allOk').onclick=()=>{CK.forEach(c=>{if(c.ok!==true)setCk(c,true)});drawCk();saveDraft()};
 $('save').onclick=()=>run(async()=>{
   const r={date:$('date').value,title:S.me.title,goal:S.me.goal};
-  ['sales','first','second'].forEach(i=>r[i]=toNum($(i).value));['did','plan','next','fix'].forEach(i=>r[i]=lines($(i).value).join('\n'));r.check=CK.filter(c=>c.ok!==null).map(c=>(c.ok?'1:':'0:')+c.t).join('\n');
+  ['sales','first','second'].forEach(i=>r[i]=toNum($(i).value));['did','plan','next','fix','must','say'].forEach(i=>r[i]=lines($(i).value).join('\n'));r.check=CK.filter(c=>c.ok!==null).map(c=>(c.ok?'1:':'0:')+c.t).join('\n');
   if(!r.plan&&!r.did)throw new Error('昨日の動きか、本日の予定を入れてください');
   S=await call({action:'save',report:r});try{localStorage.removeItem('nippo-draft')}catch{}
   calc();openSent(S.mine.find(x=>x.date===r.date));
@@ -388,7 +390,7 @@ function drawTeam(){
   $('list').innerHTML=t.map(m=>{const a=tot(m),o=goal(m),p=o>0?Math.round(a/o*100):0;
     return `<button class="p" data-u="${esc(m.uid)}"><span class="row"><strong>${esc(m.name)} <small>${esc(m.rank)}</small></strong><strong>${yen(a)}円</strong></span>
     <span class="bar" style="display:block"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></span>
-    <span class="row"><small>${p}%　${o>a?'残 '+yen(o-a)+'円':'達成'}</small>${cur?(m.today?`<small>提出ずみ${m.streak>1?'　'+m.streak+'日連続':''}</small>`:m.rest?'<small>今日はお休み</small>':m.writer?'<span class="no">今日はこれから</span>':''):''}</span></button>`}).join('');
+    <span class="row"><small>${p}%　${o>a?'残 '+yen(o-a)+'円':'達成'}</small>${cur?(m.today?`<small>提出ずみ${m.streak>1?'　'+m.streak+'日連続':''}</small>`:m.rest?'<small>今日はお休み</small>':m.writer?'<span class="no">今日はこれから</span>':''):''}</span>${cur&&m.today&&m.last&&m.last.date===S.today&&lines(m.last.say).length?`<span style="display:block;margin-top:6px">「${esc(lines(m.last.say).join(' '))}」</span>`:''}</button>`}).join('');
 }
 /* 記録（カレンダーと1日ごとの中身） */
 let H={uid:'',ym:'',rs:[]};
@@ -411,7 +413,7 @@ function drawHist(){
   $('pList').innerHTML=rs.length?rs.map(r=>`<div class="r" id="d${r.date}"><div class="row"><h3>${jd(r.date)}</h3><strong>合計 ${yen(r.first+r.second)}円</strong></div>
   <small>前日売上 ${yen(r.sales)}円${r.at?'　記録 '+at(r.at):''}</small>${mine&&!isSent(r)?'<p class="no">グループにはまだ送っていません</p>':''}${secs(r).map(([t,l])=>`<h4>${t}</h4>${l}`).join('')}
   ${mine?`<div class="row" style="justify-content:flex-start;gap:24px">${isSent(r)?'':`<button class="text" data-s="${r.date}">送る</button>`}<button class="text" data-e="${r.date}">直す</button><button class="text" data-d="${r.date}">消す</button></div>`:''}</div>`).join(''):'<p class="note">この月の日報はありません。</p>';
-  const t=mine&&S.mine.find(r=>r.date===S.today),p=t?[...new Set(lines(t.plan))]:[],dn=dones();$('todo').hidden=!p.length;
+  const t=mine&&S.mine.find(r=>r.date===S.today),p=t?[...new Set([...lines(t.must),...lines(t.plan)])]:[],dn=dones();$('todo').hidden=!p.length;
   if(p.length)$('todo').innerHTML=`<h2>今日やること</h2><p class="note" style="margin:4px 0 8px">終わったらチェック。次の日報に「できた」で入ります。</p>`+p.map((x,i)=>`<label class="ck" style="margin:0;font-weight:500"><input type="checkbox" data-t="${esc(x)}" ${dn.d===S.today&&dn.l.includes(x)?'checked':''}><span>${esc(x)}</span></label>`).join('');
 }
 $('todo').onchange=e=>{const l=[...$('todo').querySelectorAll('input')].filter(x=>x.checked).map(x=>x.dataset.t);try{localStorage.setItem(DK,JSON.stringify({d:S.today,l}))}catch{}};
