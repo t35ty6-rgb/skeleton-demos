@@ -384,8 +384,8 @@ async function start(d){
   try{
     if(!DEMO){await new Promise((ok,ng)=>{const s=document.createElement('script');s.src='https://static.line-scdn.net/liff/edge/2/sdk.js';s.onload=ok;s.onerror=()=>ng(new TypeError());document.head.append(s)});
       await liff.init({liffId:CONFIG.LIFF});if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return}}
-    GROUP=new URLSearchParams(location.search).get('g')||'';
-    S=await call({action:'state'});$('demo').hidden=!DEMO;document.querySelector('nav').hidden=false;loadForm(S.today,true);
+    const ps=new URLSearchParams(location.search),join=ps.get('join');GROUP=ps.get('g')||'';
+    S=await call(join?{action:'state',join}:{action:'state'});$('demo').hidden=!DEMO;document.querySelector('nav').hidden=false;loadForm(S.today,true);
     if(d?.v){$('date').value=d.date;F.forEach((i,n)=>$(i).value=d.v[n]);touched=d.touched;calc()}
     const h=location.hash.slice(1);h==='conf'?$('gear').click():show(['team','mine'].includes(h)?h:'write');if(SEG.some(x=>x[0]===h))openLearn(h);
     if(!DEMO)liff.getFriendship().then(f=>{$('friend').hidden=f.friendFlag}).catch(()=>{});
