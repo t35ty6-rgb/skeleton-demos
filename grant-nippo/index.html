@@ -367,18 +367,19 @@ const openLearn=async k=>{
   seg=k;show('learn');drawLearn();                        // 前に見た内容をすぐ出して、裏で新しくする
   if(!fresh)try{await load();if(view==='learn')drawLearn()}catch{}
 };
+const urlLabel=u=>u==='#conf'?'設定をひらく':u==='#write'?'日報を書く':u==='#rule'?'守るルールを見る':u==='#event'?'予定を見る':/line\.me/.test(u)?'友だち追加する':/calendar\.google/.test(u)?'カレンダーに入れる':/drive\/folders/.test(u)?'フォルダをひらく':/drive\.google/.test(u)?'資料をひらく':/caa\.go\.jp|mhlw\.go\.jp/.test(u)?'国の案内を見る':'ひらく';
 function drawLearn(){
   const s=SEG.find(x=>x[0]===seg);let a=L.filter(x=>x.kind===s[1]);
   if(seg==='event')a=a.filter(x=>!x.date||x.date>=S.today).sort((x,y)=>(x.date||'9')<(y.date||'9')?-1:1);
   $('seg').innerHTML=SEG.map(x=>`<button data-k="${x[0]}" aria-pressed="${x[0]===seg}">${x[1]}</button>`).join('');
   $('lH').textContent=s[2];$('lP').textContent=seg==='start'?`${a.length}個のうち ${a.filter(x=>ok[x.title]).length}個できました`:'';
   $('lL').innerHTML=a.map((x,i)=>`<div class="l ${seg==='start'&&ok[x.title]?'ok':''}">${seg==='start'?`<input type="checkbox" id="k${i}" data-t="${esc(x.title)}" aria-label="${esc(x.title)}" ${ok[x.title]?'checked':''}>`:''}
-    <div>${x.date?`<strong style="color:var(--hot)">${jd(x.date)}</strong>`:''}<h3>${esc(x.title)}</h3>${x.body?`<p>${esc(x.body)}</p>`:''}${x.url?`<a ${x.url[0]==='#'?`href="#" data-go="${esc(x.url.slice(1))}"`:`href="${esc(x.url)}" target="_blank" rel="noopener"`}>ひらく</a>`:''}</div></div>`).join('')||'<p class="note" style="padding:16px 0">まだありません。</p>';
+    <div>${x.date?`<strong style="color:var(--hot)">${jd(x.date)}</strong>`:''}<h3>${esc(x.title)}</h3>${x.body?`<p>${esc(x.body)}</p>`:''}${x.url?`<a ${x.url[0]==='#'?`href="#" data-go="${esc(x.url.slice(1))}"`:`href="${esc(x.url)}" target="_blank" rel="noopener"`}>${urlLabel(x.url)}</a>`:''}</div></div>`).join('')||'<p class="note" style="padding:16px 0">まだありません。</p>';
 }
 $('seg').onclick=e=>{const k=e.target.dataset.k;if(k){seg=k;drawLearn()}};
 $('lL').onchange=e=>{ok[e.target.dataset.t]=e.target.checked;try{localStorage.setItem('nippo-start',JSON.stringify(ok))}catch{}drawLearn()};
 $('lL').onclick=e=>{const a=e.target.closest('a'),g=e.target.dataset.go;
-  if(a&&!g&&!DEMO&&liff.isInClient()){e.preventDefault();liff.openWindow({url:a.href,external:true});return} // 資料はスマホのブラウザで開く
+  if(a&&!g&&!DEMO&&liff.isInClient()){e.preventDefault();liff.openWindow({url:a.href,external:!/line\.me/.test(a.href)});return} // 資料はスマホのブラウザで開く
   if(!g)return;e.preventDefault();g==='conf'?$('gear').click():SEG.some(x=>x[0]===g)?openLearn(g):show(g)};
 
 /* 設定・画面切りかえ */
