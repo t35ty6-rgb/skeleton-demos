@@ -261,14 +261,16 @@ async function run(f){ if(busy)return; busy=true;document.querySelectorAll('butt
 
 /* 送信ずみかどうか */
 const isSent=r=>!!r&&Number(r.posted)>0;
+let asked=false; // LINEの「送信先を選択」を開いたあと。送れたかは本人に聞く
 function drawSend(){
   if(!S||!lastReport)return;const r=lastReport=S.mine.find(x=>x.date===lastReport.date)||lastReport,d=isSent(r);
   $('sentH').textContent=d?'送信できました':'あと1つで完了です';
   $('sentP').textContent=d?jd(r.date)+'の日報は完了しました。もう送らなくて大丈夫です。':jd(r.date)+'の日報を記録しました。下のボタンでグループに送ってください。';
   $('send').textContent=d?'送信ずみ':'グループに送る';$('send').disabled=busy||d;$('closeApp').hidden=!(d&&!DEMO&&liff.isInClient());
   $('again').hidden=!d;$('again').textContent='もう一度送る';
+  if(!d&&asked){$('sentH').textContent='グループに送れましたか？';$('sentP').textContent='送れていたら、下のボタンで完了です。';$('send').textContent='送れた（完了にする）';$('again').hidden=false;$('again').textContent='まだなので、もう一度開く'}
 }
-function openSent(r){lastReport=r;$('out').textContent=buildText(r,S.me);show('sent');drawSend()}
+function openSent(r){lastReport=r;asked=false;$('out').textContent=buildText(r,S.me);show('sent');drawSend()}
 
 /* 入力 */
 const F=['sales','first','second','did','plan','next'];
@@ -315,17 +317,20 @@ $('rest').onclick=()=>run(async()=>{const on=!S.team.find(x=>x.uid===S.me.uid).r
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').textContent);$('copy').textContent='コピーしました'}catch{const s=getSelection();s.selectAllChildren($('out'));$('copy').textContent='文章を選びました'}setTimeout(()=>$('copy').textContent='文章をコピー',2500)};
 $('goSend').onclick=()=>openSent(S.mine.find(x=>x.date===$('date').value));
 $('closeApp').onclick=()=>liff.closeWindow();
-$('again').onclick=()=>{if($('again').textContent!=='本当にもう一度送る'){$('again').textContent='本当にもう一度送る';return}sendNow()};
-$('send').onclick=()=>{if(!isSent(lastReport))sendNow()};
+$('again').onclick=()=>{if(asked&&!isSent(lastReport)){sendNow();return}if($('again').textContent!=='本当にもう一度送る'){$('again').textContent='本当にもう一度送る';return}sendNow()};
+$('send').onclick=()=>{if(isSent(lastReport))return;if(asked)run(markSent);else sendNow()};
+const markSent=async()=>{lastReport.posted=lastReport.posted||'1';asked=false;calc();try{S=await call({action:'posted',date:lastReport.date});calc()}catch{}};
 const sendNow=()=>run(async()=>{
   const m=[{type:'text',text:$('out').textContent}];
   if(DEMO){S=await call({action:'posted',date:lastReport.date});calc();return}
   const c=liff.getContext();let ok=false;
   if(liff.isInClient()&&c&&['group','room'].includes(c.type))try{await liff.sendMessages(m);ok=true}catch{}
-  if(!ok){if(!liff.isApiAvailable('shareTargetPicker'))throw new Error('「文章をコピー」を押して、グループに貼ってください');ok=!!await liff.shareTargetPicker(m)}
+  if(!ok){if(!liff.isApiAvailable('shareTargetPicker')){
+      liff.openWindow({url:'https://line.me/R/share?text='+encodeURIComponent(m[0].text),external:false});
+      if(isSent(lastReport))return;asked=true;return}
+    ok=!!await liff.shareTargetPicker(m)}
   if(!ok){say('まだ送っていません。送るときは、もう一度ボタンを押してください。');return}
-  lastReport.posted=lastReport.posted||'1';calc();          // 先に画面を送信ずみにして、二度押しを防ぐ
-  try{S=await call({action:'posted',date:lastReport.date});calc()}catch{}
+  await markSent();   // 先に画面を送信ずみにして、二度押しを防ぐ
 });
 
 /* みんな */
