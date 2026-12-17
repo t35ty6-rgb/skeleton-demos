@@ -54,7 +54,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;back
 <p id="friend" class="note" hidden>書き忘れのお知らせを受け取るには、この公式LINEを友だち追加してください。</p>
 <div id="write" hidden>
   <div id="hero"><p id="hTitle"></p><b><em id="hTotal" style="font-style:normal"></em><span>円</span></b>
-    <div class="bar"><i id="hBar"></i></div><div class="row"><span id="hPct"></span><strong id="hRest"></strong></div><p id="streak" style="margin-top:10px;font-weight:700"></p></div>
+    <div class="bar"><i id="hBar"></i></div><div class="row"><span id="hPct"></span><strong id="hRest"></strong></div><p id="status" style="margin-top:10px;font-weight:700"></p><button class="sub" id="goSend" style="margin-top:8px" hidden>グループに送る画面へ</button><p id="streak" style="margin-top:10px;font-weight:700"></p></div>
   <section class="row"><label for="date" style="margin:0">日報の日付</label><input id="date" type="date" style="width:auto"></section>
   <section><label for="sales">前日売上（円）</label><input id="sales" inputmode="numeric" autocomplete="off">
     <div class="two"><div><label for="first" id="lf"></label><input id="first" inputmode="numeric" autocomplete="off"></div>
@@ -68,10 +68,13 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;back
 </div>
 
 <div id="sent" hidden>
-  <h2 style="margin:16px 0" id="sentH"></h2><pre id="out"></pre>
+  <style>#doneBox{border:2px solid var(--hot);border-radius:12px;padding:20px 16px;margin:12px 0 16px;text-align:center}#doneBox h2{color:var(--hot);font-size:26px}#send:disabled{background:#8b817b;opacity:1}</style>
+  <div id="doneBox" role="status"><h2 id="sentH"></h2><p id="sentP" style="margin-top:4px"></p></div>
   <button class="main" id="send">グループに送る</button>
+  <button class="sub" id="closeApp" style="margin-top:12px" hidden>閉じる</button>
+  <pre id="out" style="margin-top:16px"></pre>
   <div class="two"><button class="sub" id="copy">文章をコピー</button><button class="sub" id="toTeam">みんなを見る</button></div>
-  <p style="margin-top:8px"><button class="text" id="back">入力に戻る</button></p>
+  <p class="row" style="margin-top:8px"><button class="text" id="back">入力に戻る</button><button class="text" id="again" hidden>もう一度送る</button></p>
 </div>
 
 <style>
@@ -249,7 +252,18 @@ async function call(q){
 }
 async function run(f){ if(busy)return; busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);
   try{say('');await f()}catch(e){say(e instanceof TypeError?'通信できませんでした。もう一度押してください。':e.message);scrollTo(0,0)}
-  finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);monthBtn()} }
+  finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);monthBtn();drawSend()} }
+
+/* 送信ずみかどうか */
+const isSent=r=>!!r&&Number(r.posted)>0;
+function drawSend(){
+  if(!S||!lastReport)return;const r=lastReport=S.mine.find(x=>x.date===lastReport.date)||lastReport,d=isSent(r);
+  $('sentH').textContent=d?'送信できました':'あと1つで完了です';
+  $('sentP').textContent=d?jd(r.date)+'の日報は完了しました。もう送らなくて大丈夫です。':jd(r.date)+'の日報を記録しました。下のボタンでグループに送ってください。';
+  $('send').textContent=d?'送信ずみ':'グループに送る';$('send').disabled=busy||d;$('closeApp').hidden=!(d&&!DEMO&&liff.isInClient());
+  $('again').hidden=!d;$('again').textContent='もう一度送る';
+}
+function openSent(r){lastReport=r;$('out').textContent=buildText(r,S.me);show('sent');drawSend()}
 
 /* 入力 */
 const F=['sales','first','second','did','plan','next'];
@@ -274,6 +288,10 @@ function calc(){
   $('hPct').textContent=`目標の${pc}%`;$('hRest').textContent=g>t?`残 ${yen(g-t)}円`:'達成しました';
   const me=S.team.find(x=>x.uid===S.me.uid)||{},isToday=$('date').value===S.today;
   $('streak').textContent=me.streak>0?(me.today?`${me.streak}日続いています`:`${me.streak}日続いています。今日出すと${me.streak+1}日です。`):'';
+  const cur=S.mine.find(x=>x.date===$('date').value);
+  $('status').textContent=!cur?'':isSent(cur)?'この日の日報は送信ずみです。':'記録ずみです。グループにはまだ送っていません。';
+  $('status').style.color=cur&&!isSent(cur)?'var(--hot)':'';$('goSend').hidden=!cur||isSent(cur);
+  $('save').textContent=cur?'直して記録する':'記録して文章を作る';
   $('rest').hidden=!isToday||me.today;$('rest').textContent=me.rest?'お休みを取り消す':'今日はお休みにする';
   $('copyPlan').hidden=!(before()&&before().plan);
 }
@@ -286,17 +304,23 @@ $('save').onclick=()=>run(async()=>{
   ['sales','first','second'].forEach(i=>r[i]=toNum($(i).value));['did','plan','next'].forEach(i=>r[i]=lines($(i).value).join('\n'));
   if(!r.plan&&!r.did)throw new Error('昨日の動きか、本日の予定を入れてください');
   S=await call({action:'save',report:r});try{localStorage.removeItem('nippo-draft')}catch{}
-  lastReport=S.mine.find(x=>x.date===r.date);$('out').textContent=buildText(lastReport,S.me);$('sentH').textContent=jd(r.date)+'の日報を記録しました';show('sent');
+  calc();openSent(S.mine.find(x=>x.date===r.date));
 });
 $('rest').onclick=()=>run(async()=>{const on=!S.team.find(x=>x.uid===S.me.uid).rest;S=await call({action:'rest',on});calc();say(on?'今日はお休みにしました。お知らせは届きません。':'お休みを取り消しました。')});
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').textContent);$('copy').textContent='コピーしました'}catch{const s=getSelection();s.selectAllChildren($('out'));$('copy').textContent='文章を選びました'}setTimeout(()=>$('copy').textContent='文章をコピー',2500)};
-$('send').onclick=()=>run(async()=>{
+$('goSend').onclick=()=>openSent(S.mine.find(x=>x.date===$('date').value));
+$('closeApp').onclick=()=>liff.closeWindow();
+$('again').onclick=()=>{if($('again').textContent!=='本当にもう一度送る'){$('again').textContent='本当にもう一度送る';return}sendNow()};
+$('send').onclick=()=>{if(!isSent(lastReport))sendNow()};
+const sendNow=()=>run(async()=>{
   const m=[{type:'text',text:$('out').textContent}];
-  if(DEMO)throw new Error('お試し版なので送信はしません。本番ではここからグループに送れます。');
+  if(DEMO){S=await call({action:'posted',date:lastReport.date});calc();return}
   const c=liff.getContext();let ok=false;
   if(liff.isInClient()&&c&&['group','room'].includes(c.type))try{await liff.sendMessages(m);ok=true}catch{}
   if(!ok){if(!liff.isApiAvailable('shareTargetPicker'))throw new Error('「文章をコピー」を押して、グループに貼ってください');ok=!!await liff.shareTargetPicker(m)}
-  if(ok)$('sentH').textContent='グループに送りました';
+  if(!ok){say('まだ送っていません。送るときは、もう一度ボタンを押してください。');return}
+  lastReport.posted=lastReport.posted||'1';calc();          // 先に画面を送信ずみにして、二度押しを防ぐ
+  try{S=await call({action:'posted',date:lastReport.date});calc()}catch{}
 });
 
 /* みんな */
