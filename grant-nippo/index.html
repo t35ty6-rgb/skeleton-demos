@@ -374,7 +374,7 @@ function drawLearn(){
   $('seg').innerHTML=SEG.map(x=>`<button data-k="${x[0]}" aria-pressed="${x[0]===seg}">${x[1]}</button>`).join('');
   $('lH').textContent=s[2];$('lP').textContent=seg==='start'?`${a.length}個のうち ${a.filter(x=>ok[x.title]).length}個できました`:'';
   $('lL').innerHTML=a.map((x,i)=>`<div class="l ${seg==='start'&&ok[x.title]?'ok':''}">${seg==='start'?`<input type="checkbox" id="k${i}" data-t="${esc(x.title)}" aria-label="${esc(x.title)}" ${ok[x.title]?'checked':''}>`:''}
-    <div>${x.date?`<strong style="color:var(--hot)">${jd(x.date)}</strong>`:''}<h3>${esc(x.title)}</h3>${x.body?`<p>${esc(x.body)}</p>`:''}${x.url?`<a ${x.url[0]==='#'?`href="#" data-go="${esc(x.url.slice(1))}"`:`href="${esc(x.url)}" target="_blank" rel="noopener"`}>${urlLabel(x.url)}</a>`:''}</div></div>`).join('')||'<p class="note" style="padding:16px 0">まだありません。</p>';
+    <div>${x.date?`<strong style="color:var(--hot)">${jd(x.date)}</strong>`:''}<h3>${esc(x.title)}</h3>${x.body?`<p>${esc(x.body)}</p>`:''}${x.url?`<a ${x.url[0]==='#'?`href="#" data-go="${esc(x.url.slice(1))}"`:`href="${esc(x.url)}" target="_blank" rel="noopener"`}>${/GMAX/.test(x.title)?'GMAXをひらく':urlLabel(x.url)}</a>`:''}</div></div>`).join('')||'<p class="note" style="padding:16px 0">まだありません。</p>';
 }
 $('seg').onclick=e=>{const k=e.target.dataset.k;if(k){seg=k;drawLearn()}};
 $('lL').onchange=e=>{ok[e.target.dataset.t]=e.target.checked;try{localStorage.setItem('nippo-start',JSON.stringify(ok))}catch{}drawLearn()};
@@ -396,7 +396,7 @@ $('toTeam').onclick=()=>show('team');$('pBack').onclick=()=>show('team');$('back
 const hot=window.claude?.hot;hot?.snapshot?.(()=>S&&{date:$('date').value,touched,v:F.map(i=>$(i).value)});
 const vals=()=>JSON.stringify([$('date').value,...F.map(i=>$(i).value)]);
 let HASH='';
-const route=()=>{const h=location.hash.slice(1)||HASH;h==='conf'?$('gear').click():show(['team','mine'].includes(h)?h:'write');if(SEG.some(x=>x[0]===h))openLearn(h)};
+const route=()=>{const h=HASH||location.hash.slice(1);h==='conf'?$('gear').click():show(['team','mine'].includes(h)?h:'write');if(SEG.some(x=>x[0]===h))openLearn(h)};
 // 前に開いたときの内容。日にちが変わっていたら「今日」の印だけ消して使う
 function saved(){
   try{
@@ -413,7 +413,7 @@ async function first(join){
 }
 async function start(d){
   const ps=new URLSearchParams(location.search),st=ps.get('liff.state')||'',q=st?new URLSearchParams(st.split('#')[0].replace(/^[^?]*\?/,'')):ps,join=ps.get('join')||q.get('join');
-  GROUP=ps.get('g')||q.get('g')||'';HASH=(st.split('#')[1]||'');
+  GROUP=ps.get('g')||q.get('g')||'';HASH=ps.get('v')||q.get('v')||st.split('#')[1]||'';
   const c=DEMO?null:saved();let before='';
   if(c){S=c;document.querySelector('nav').hidden=false;loadForm(S.today,true);before=vals();route();$('sync').hidden=false}
   try{
