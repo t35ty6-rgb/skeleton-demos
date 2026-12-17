@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>チーム日報</title>
+<meta name="claude:search" content="チームの毎日の日報を入力し、売上目標までの進み具合を全員で見るスマホ向けアプリ。前日売上と予定を入れると合計と残りを計算し、LINE用の文章を作る。白い背景に朱色のバーの営業トラッカー。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#1c1917;--sub:#6b625d;--line:#e3dcd8;--soft:#f7f3f1;--hot:#c93a14}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+main,header{max-width:640px;margin:auto;padding-inline:20px}
+main{padding-bottom:120px}
+h1,h2,p{margin:0}h1{font-size:18px;font-weight:700}h2{font-size:20px;font-weight:900;line-height:1.3}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;cursor:pointer}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #f0a08a;outline-offset:2px}
+.main{width:100%;background:var(--hot);color:#fff;font-weight:700;border-radius:10px;min-height:54px;font-size:17px}
+.sub{width:100%;border:1px solid var(--ink);border-radius:10px;font-weight:700}
+.text{color:var(--hot);font-weight:700;padding:0}
+small,.note{font-size:14px;color:var(--sub)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.bar{height:10px;background:#ece7e4;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--hot)}
+label{display:block;font-weight:700;margin-bottom:6px}
+input,textarea,select{width:100%;font:inherit;color:inherit;background:#fff;border:1px solid #b9aea8;border-radius:8px;padding:10px 12px;min-height:48px}
+textarea{resize:vertical;min-height:104px;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;justify-content:space-between;align-items:center;padding-block:8px}
+#demo{background:var(--soft);font-size:14px;text-align:center;padding:8px 16px}
+</style>
+<p id="demo" hidden>お試し版です。入っている記録は見本で、入力しても保存されません。</p>
+<header><h1>チーム日報</h1><button id="gear" class="text">設定</button></header>
+<main>
+<p id="msg" role="status" class="note">読み込んでいます</p>
+
+<style>
+#hero{padding:12px 0 24px}
+#hero b{display:block;font-size:clamp(38px,11.5vw,54px);font-weight:900;line-height:1.1;letter-spacing:-.02em}
+#hero b span{font-size:.45em;margin-left:4px}
+#hero .bar{height:16px;border-radius:8px;margin:14px 0 8px}
+#write section{border-top:1px solid var(--line);padding:22px 0}
+#sales{font-size:28px;font-weight:700;min-height:64px;text-align:right}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}.two input{text-align:right}
+.lab{display:flex;justify-content:space-between;align-items:center;gap:8px}.lab label{margin:0}
+#done{background:var(--soft);padding:16px;border-radius:10px;margin-bottom:20px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;background:var(--soft);padding:16px;border-radius:10px;margin:0 0 14px}
+</style>
+<p id="friend" class="note" hidden>書き忘れのお知らせを受け取るには、この公式LINEを友だち追加してください。</p>
+<div id="write" hidden>
+  <div id="hero"><p id="hTitle"></p><b><em id="hTotal" style="font-style:normal"></em><span>円</span></b>
+    <div class="bar"><i id="hBar"></i></div><div class="row"><span id="hPct"></span><strong id="hRest"></strong></div><p id="streak" style="margin-top:10px;font-weight:700"></p></div>
+  <section class="row"><label for="date" style="margin:0">日報の日付</label><input id="date" type="date" style="width:auto"></section>
+  <section><label for="sales">前日売上（円）</label><input id="sales" inputmode="numeric" autocomplete="off">
+    <div class="two"><div><label for="first" id="lf"></label><input id="first" inputmode="numeric" autocomplete="off"></div>
+    <div><label for="second" id="ls"></label><input id="second" inputmode="numeric" autocomplete="off"></div></div>
+    <p class="note" id="half" style="margin-top:8px"></p></section>
+  <section><div class="lab"><label for="did">昨日の動き</label><button class="text" id="copyPlan">前回の予定を入れる</button></div><textarea id="did" placeholder="1行に1つ"></textarea></section>
+  <section><label for="plan">本日の予定</label><textarea id="plan" placeholder="1行に1つ"></textarea></section>
+  <section><label for="next">今後の動き</label><textarea id="next" style="min-height:76px"></textarea></section>
+  <button class="main" id="save">記録して文章を作る</button>
+  <p style="text-align:center;margin-top:8px"><button class="text" id="rest"></button></p>
+</div>
+
+<div id="sent" hidden>
+  <h2 style="margin:16px 0" id="sentH"></h2><pre id="out"></pre>
+  <button class="main" id="send">グループに送る</button>
+  <div class="two"><button class="sub" id="copy">文章をコピー</button><button class="sub" id="toTeam">みんなを見る</button></div>
+  <p style="margin-top:8px"><button class="text" id="back">入力に戻る</button></p>
+</div>
+
+<style>
+#tSum b{font-size:clamp(34px,10vw,48px);font-weight:900;line-height:1.15;display:block}
+#tSum{padding:8px 0 20px}
+.p{display:block;width:100%;text-align:left;border-top:1px solid var(--line);padding:16px 0}
+.p strong{font-size:18px}.p .bar{margin:8px 0 6px}
+.month{display:flex;align-items:center;justify-content:space-between}
+.month button{min-width:64px;color:var(--hot);font-weight:700}
+.no{color:var(--hot);font-weight:700;font-size:14px}
+</style>
+<div id="team" hidden>
+  <div class="month"><button id="prev">前の月</button><h2 id="mName"></h2><button id="nextM">次の月</button></div>
+  <div id="gBox" style="margin:6px 0 12px" hidden><label for="gSel">グループ</label><select id="gSel"></select></div>
+  <div id="tSum"></div><div id="list"></div>
+</div>
+
+<style>
+.r{border-top:1px solid var(--line);padding:16px 0}.r h3{margin:0;font-size:17px}.r h4{margin:12px 0 2px;font-size:14px;color:var(--sub)}
+.r ul{margin:0;padding-left:1.2em}
+</style>
+<div id="person" hidden><button class="text" id="pBack">みんなに戻る</button><h2 id="pName"></h2><div id="pList" style="margin-top:14px"></div></div>
+
+<form id="conf" hidden>
+  <h2 style="margin:10px 0 18px">設定</h2>
+  <style>#conf>div{margin-bottom:18px}</style>
+  <div><label for="cName">名前</label><input id="cName" required maxlength="30"></div>
+  <div class="two" style="margin-top:0"><div><label for="cRank">ランク</label><select id="cRank"><option value="">なし</option><option>GC</option><option>GA</option><option>GM</option><option>GE</option><option>GP</option></select></div>
+  <div><label for="cGoal">月の目標（円）</label><input id="cGoal" inputmode="numeric" required></div></div>
+  <div><label for="cCompany">グループ名</label><input id="cCompany" maxlength="40"></div>
+  <div><label for="cTitle">挑戦の名前</label><input id="cTitle" maxlength="30"></div>
+  <div><label for="cGreet">はじめのあいさつ</label><textarea id="cGreet"></textarea></div>
+  <div><label for="cClose">しめの言葉</label><textarea id="cClose" style="min-height:190px"></textarea></div>
+  <div><label style="display:flex;gap:12px;align-items:center;min-height:48px"><input id="cRemind" type="checkbox" style="width:24px;min-height:24px;height:24px;flex:none;accent-color:var(--hot)">書き忘れのお知らせを受け取る</label><p class="note">日報がまだの日だけ、朝9時ごろと昼12時ごろに届きます。</p></div>
+  <button class="main">保存する</button>
+</form>
+</main>
+<style>
+nav{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav div{max-width:640px;margin:auto;display:grid;grid-template-columns:repeat(3,1fr)}
+nav button{min-height:60px;font-weight:700;color:var(--sub);border-top:3px solid transparent}
+nav [aria-current=page]{color:var(--hot);border-color:var(--hot)}
+</style>
+<nav hidden><div><button data-v="write">日報を書く</button><button data-v="team">みんな</button><button data-v="mine">自分の記録</button></div></nav>
+
+<script>
+{
+const CONFIG={API:'https://script.google.com/macros/s/AKfycbwfMlzMrU_ZSEzhmdE-IAcHPcC1GTzaAFaXhbzbyA0nwjD1yJYKoOYAFHWVDGCClIRF/exec',LIFF:'2011654989-r5ZvgJDp'};
+// ===== 共通ロジック（画面とサーバーの両方で同じものを使う） =====
+var DEF_GREET = 'おはよう御座います🌞\n共有します';
+var DEF_CLOSE = 'ついてるついてる❣️\n簡単簡単❣️\nお陰様です❣️\nみんな大好き❤️\n\n本日もよろしくお願いいたします🙇';
+var BAR = 'ーーーーーーーーーーーーーーー';
+function pad2(n) { return ('0' + n).slice(-2); }
+function shiftDay(iso, n) {
+  var a = iso.split('-').map(Number), d = new Date(Date.UTC(a[0], a[1] - 1, a[2] + n));
+  return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+}
+// 前日売上なので「前の日」が属する月・前半後半に入れる（1日の日報は先月の締め）
+function periodOf(iso) {
+  var p = shiftDay(iso, -1);
+  return { key: p.slice(0, 7), half: Number(p.slice(8)) <= 15 ? 1 : 2 };
+}
+function lastDay(key) { var a = key.split('-').map(Number); return new Date(Date.UTC(a[0], a[1], 0)).getUTCDate(); }
+// 続けて出した日数（今日まだなら昨日までを数える。休みの日はとばす）
+function streakOf(dates, rests, d) {
+  var has = {}, off = {}, n = 0;
+  dates.forEach(function (x) { has[x] = 1; }); (rests || []).forEach(function (x) { off[x] = 1; });
+  if (!has[d]) d = shiftDay(d, -1);
+  while (has[d] || off[d]) { if (has[d]) n++; d = shiftDay(d, -1); }
+  return n;
+}
+function yen(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function toNum(s) {
+  s = String(s == null ? '' : s).normalize('NFKC').replace(/[,、\s円¥]/g, '');
+  var m = s.match(/(-?\d+(?:\.\d+)?)(万)?/);
+  return m ? Math.round(parseFloat(m[1]) * (m[2] ? 10000 : 1)) : 0;
+}
+function lines(s) {
+  return String(s || '').split('\n').map(function (x) { return x.replace(/^[\s◎・●○]+/, '').trim(); }).filter(Boolean);
+}
+function nameKey(s) { return String(s || '').normalize('NFKC').replace(/\s/g, ''); }
+// r:日報 m:メンバー
+function buildText(r, m) {
+  var mo = Number(r.key.slice(5)), total = r.first + r.second, rest = r.goal - total;
+  var li = function (s) { return lines(s).map(function (x) { return '◎' + x; }).join('\n'); };
+  return [m.greet || DEF_GREET, '',
+    (m.company ? m.company + '⭐️' : '') + m.name + (m.rank || ''), BAR, r.title,
+    mo + '月1日〜' + mo + '月' + lastDay(r.key) + '日', BAR,
+    '前日売上　' + yen(r.sales) + '円', '',
+    mo + '月前半　' + yen(r.first) + '円', mo + '月後半　' + yen(r.second) + '円', '',
+    '合計　' + yen(total) + '円', BAR,
+    rest > 0 ? '残　　' + yen(rest) + '円' : '達成🎉　＋' + yen(-rest) + '円', '', '',
+    '♡昨日の動き♡', li(r.did), '', '', '♡本日の予定♡', li(r.plan), '', '',
+    '【今後の動き】', lines(r.next).join('\n'), '', '', m.close || DEF_CLOSE].join('\n');
+}
+// LINEに貼られた日報の文章を読み取る。日報でなければ null
+function parseReport(text, iso) {
+  var t = String(text || '').replace(/\r/g, '');
+  if (!/前日売上/.test(t) || !/合計/.test(t) || !/(本日の予定|昨日の動き)/.test(t)) return null;
+  var L = t.split('\n').map(function (x) { return x.trim(); });
+  var val = function (re) {
+    for (var i = 0; i < L.length; i++) { var x = L[i].normalize('NFKC'); if (re.test(x)) return toNum(x.replace(re, '')); }
+    return null;
+  };
+  var isBar = function (x) { return /^[ー―─━\-－_＿=＝]{4,}$/.test(x); };
+  var r = { date: iso }, per = periodOf(iso);
+  r.key = per.key;
+  var bar = L.findIndex(isBar), head = '';
+  for (var i = bar - 1; i >= 0; i--) if (L[i]) { head = L[i]; break; }
+  var h = head.split(/⭐️?|★|☆/), nm = (h.length > 1 ? h.slice(1).join('') : head).replace(/[\uFE0F]/g, '').trim();
+  var rk = nm.match(/(GC|GA|GM|GE|GP|VCLP|CLP|CRP)$/i);
+  r.name = rk ? nm.slice(0, -rk[0].length).trim() : nm;
+  r.rank = rk ? rk[0].toUpperCase() : '';
+  r.company = h.length > 1 ? h[0].trim() : '';
+  r.title = (bar >= 0 && L.slice(bar + 1).find(Boolean)) || '今月の挑戦';
+  if (/\d+月|前日売上/.test(r.title)) r.title = '今月の挑戦';
+  var mm = t.normalize('NFKC').match(/(\d{1,2})月1日\s*[~〜～\-ー]/);
+  if (mm && Number(mm[1]) >= 1 && Number(mm[1]) <= 12) {
+    var y = Number(iso.slice(0, 4)), cur = Number(iso.slice(5, 7)), k = Number(mm[1]);
+    if (k - cur > 6) y--; if (cur - k > 6) y++;
+    r.key = y + '-' + pad2(k);
+  }
+  r.sales = val(/^前日売上/) || 0;
+  r.first = val(/^(\d{1,2}月)?前半/) || 0;
+  r.second = val(/^(\d{1,2}月)?後半/) || 0;
+  var total = val(/^合計/) || 0, rest = val(/^残り?/);
+  if (total && !r.first && !r.second) { if (per.half === 1) r.first = total; else r.second = total; }
+  r.mismatch = !!total && total !== r.first + r.second;
+  r.goal = rest == null ? null : r.first + r.second + rest;
+  var sec = function (re, para) {
+    var s = L.findIndex(function (x) { return re.test(x) && x.length < 20; }), out = [];
+    if (s < 0) return '';
+    for (var j = s + 1; j < L.length; j++) {
+      if (/^(♡|♥|❤|【)/.test(L[j]) || /^(ついてる|本日もよろしく)/.test(L[j])) break;
+      if (!L[j] && para && out.length) break;
+      out.push(L[j]);
+    }
+    return lines(out.join('\n')).join('\n');
+  };
+  r.did = sec(/昨日の動き/); r.plan = sec(/本日の予定/); r.next = sec(/今後の動き/, true);
+  return r;
+}
+
+const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const DEMO=!CONFIG.API;
+const jst=()=>new Date(Date.now()+9*36e5).toISOString().slice(0,10);
+const say=s=>{$('msg').textContent=s;$('msg').hidden=!s};
+const jd=d=>{const[y,m,x]=d.split('-').map(Number);return `${m}月${x}日（${'日月火水木金土'[new Date(Date.UTC(y,m-1,x)).getUTCDay()]}）`};
+let GROUP='';
+let S=null, view='write', touched=false, lastReport=null, busy=false, who=null;
+
+const demo=async()=>{throw new Error('準備中です')};
+async function call(q){
+  if(DEMO)return demo(q);
+  const r=await fetch(CONFIG.API,{method:'POST',body:JSON.stringify({nippo:1,group:S?S.group:GROUP,...q,idToken:liff.getIDToken()})}).then(x=>x.json());
+  if(r.error==='AUTH'){ // ログインの期限切れは1回だけ入り直す
+    let again=false;try{again=!sessionStorage.getItem('re');sessionStorage.setItem('re','1')}catch{}
+    if(again){liff.logout();location.reload();return new Promise(()=>{})}
+    throw new Error('画面を閉じて、もう一度開いてください');
+  }
+  if(r.error==='MEMBER')throw new Error('日報グループのメンバーだけが使えます');
+  if(r.error)throw new Error(r.error);
+  try{sessionStorage.removeItem('re')}catch{}
+  return r;
+}
+async function run(f){ if(busy)return; busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try{say('');await f()}catch(e){say(e instanceof TypeError?'通信できませんでした。もう一度押してください。':e.message);scrollTo(0,0)}
+  finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);monthBtn()} }
+
+/* 入力 */
+const F=['sales','first','second','did','plan','next'];
+const before=()=>S.mine.find(r=>r.date<$('date').value);
+function base(){const k=periodOf($('date').value).key;return S.mine.find(r=>r.date<$('date').value&&r.key===k)||{first:0,second:0}}
+function saveDraft(){try{localStorage.setItem('nippo-draft',JSON.stringify({date:$('date').value,touched,v:F.map(i=>$(i).value)}))}catch{}}
+function loadForm(date,draft){
+  $('date').value=date;$('date').max=S.today;touched=false;
+  const r=S.mine.find(x=>x.date===date),b=before();
+  if(r){F.forEach(i=>$(i).value=['sales','first','second'].includes(i)?yen(r[i]):r[i]);touched=true}
+  else{$('sales').value='0';['did','plan'].forEach(i=>$(i).value='');$('next').value=b?b.next:''}
+  if(draft)try{const d=JSON.parse(localStorage.getItem('nippo-draft'));if(d&&d.date===date){F.forEach((i,n)=>$(i).value=d.v[n]);touched=d.touched}}catch{}
+  calc();
+}
+function calc(){
+  const p=periodOf($('date').value),m=Number(p.key.slice(5)),b=base();
+  if(!touched){const s=toNum($('sales').value);$('first').value=yen(b.first+(p.half===1?s:0));$('second').value=yen(b.second+(p.half===2?s:0))}
+  $('lf').textContent=m+'月前半';$('ls').textContent=m+'月後半';
+  $('half').textContent=$('date').value.slice(8)==='01'?`1日の日報は、${m}月の最後の売上として記録します。`:`前日売上は${m}月${p.half===1?'前半':'後半'}に自動で足されます。`;
+  const t=toNum($('first').value)+toNum($('second').value),g=S.me.goal,pc=g>0?Math.round(t/g*100):0;
+  $('hTitle').textContent=`${S.me.title}　${m}月の合計`;$('hTotal').textContent=yen(t);$('hBar').style.width=Math.max(0,Math.min(100,pc))+'%';
+  $('hPct').textContent=`目標の${pc}%`;$('hRest').textContent=g>t?`残 ${yen(g-t)}円`:'達成しました';
+  const me=S.team.find(x=>x.uid===S.me.uid)||{},isToday=$('date').value===S.today;
+  $('streak').textContent=me.streak>0?(me.today?`${me.streak}日続いています`:`${me.streak}日続いています。今日出すと${me.streak+1}日です。`):'';
+  $('rest').hidden=!isToday||me.today;$('rest').textContent=me.rest?'お休みを取り消す':'今日はお休みにする';
+  $('copyPlan').hidden=!(before()&&before().plan);
+}
+F.forEach(i=>$(i).addEventListener('input',()=>{if(i==='first'||i==='second')touched=true;if(i==='sales')touched=false;calc();saveDraft()}));
+['sales','first','second'].forEach(i=>{$(i).onfocus=e=>e.target.select();$(i).onblur=e=>{e.target.value=yen(toNum(e.target.value))}});
+$('date').onchange=e=>{let v=e.target.value;if(!v||v>S.today)v=S.today;loadForm(v)};
+$('copyPlan').onclick=()=>{$('did').value=[...new Set(lines($('did').value).concat(lines(before().plan)))].join('\n');saveDraft()};
+$('save').onclick=()=>run(async()=>{
+  const r={date:$('date').value,title:S.me.title,goal:S.me.goal};
+  ['sales','first','second'].forEach(i=>r[i]=toNum($(i).value));['did','plan','next'].forEach(i=>r[i]=lines($(i).value).join('\n'));
+  if(!r.plan&&!r.did)throw new Error('昨日の動きか、本日の予定を入れてください');
+  S=await call({action:'save',report:r});try{localStorage.removeItem('nippo-draft')}catch{}
+  lastReport=S.mine.find(x=>x.date===r.date);$('out').textContent=buildText(lastReport,S.me);$('sentH').textContent=jd(r.date)+'の日報を記録しました';show('sent');
+});
+$('rest').onclick=()=>run(async()=>{const on=!S.team.find(x=>x.uid===S.me.uid).rest;S=await call({action:'rest',on});calc();say(on?'今日はお休みにしました。お知らせは届きません。':'お休みを取り消しました。')});
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').textContent);$('copy').textContent='コピーしました'}catch{const s=getSelection();s.selectAllChildren($('out'));$('copy').textContent='文章を選びました'}setTimeout(()=>$('copy').textContent='文章をコピー',2500)};
+$('send').onclick=()=>run(async()=>{
+  const m=[{type:'text',text:$('out').textContent}];
+  if(DEMO)throw new Error('お試し版なので送信はしません。本番ではここからグループに送れます。');
+  const c=liff.getContext();let ok=false;
+  if(liff.isInClient()&&c&&['group','room'].includes(c.type))try{await liff.sendMessages(m);ok=true}catch{}
+  if(!ok){if(!liff.isApiAvailable('shareTargetPicker'))throw new Error('「文章をコピー」を押して、グループに貼ってください');ok=!!await liff.shareTargetPicker(m)}
+  if(ok)$('sentH').textContent='グループに送りました';
+});
+
+/* みんな */
+const tot=m=>m.last?m.last.first+m.last.second:0, goal=m=>m.last?m.last.goal:m.goal;
+const nowKey=()=>periodOf(S.today).key;
+const monthBtn=()=>{if(S)$('nextM').disabled=S.key>=nowKey()};
+function drawTeam(){
+  const gs=S.groups||[];$('gBox').hidden=gs.length<2;$('gSel').innerHTML=gs.map(g=>`<option value="${esc(g.code)}">${esc(g.name)}</option>`).join('');$('gSel').value=S.group;
+  const t=[...S.team].sort((a,b)=>tot(b)-tot(a)),sum=t.reduce((n,m)=>n+tot(m),0),g=t.reduce((n,m)=>n+goal(m),0),cur=S.key===nowKey();
+  $('mName').textContent=`${S.key.slice(0,4)}年${Number(S.key.slice(5))}月`;monthBtn();
+  $('tSum').innerHTML=`<p>チーム合計</p><b>${yen(sum)}円</b><p class="note">全員の目標 ${yen(g)}円${cur?`　今日の日報 ${t.filter(m=>m.writer&&m.today).length} / ${t.filter(m=>m.writer).length}人`:''}</p>`;
+  $('list').innerHTML=t.map(m=>{const a=tot(m),o=goal(m),p=o>0?Math.round(a/o*100):0;
+    return `<button class="p" data-u="${esc(m.uid)}"><span class="row"><strong>${esc(m.name)} <small>${esc(m.rank)}</small></strong><strong>${yen(a)}円</strong></span>
+    <span class="bar" style="display:block"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></span>
+    <span class="row"><small>${p}%　${o>a?'残 '+yen(o-a)+'円':'達成'}</small>${cur?(m.today?`<small>提出ずみ${m.streak>1?'　'+m.streak+'日連続':''}</small>`:m.rest?'<small>今日はお休み</small>':m.writer?'<span class="no">今日はこれから</span>':''):''}</span></button>`}).join('');
+}
+const item=(h,s)=>lines(s).length?`<h4>${h}</h4><ul>${lines(s).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
+function drawReports(rs,mine){
+  $('pList').innerHTML=rs.length?rs.sort((a,b)=>a.date<b.date?1:-1).map(r=>`<div class="r"><div class="row"><h3>${jd(r.date)}</h3><strong>合計 ${yen(r.first+r.second)}円</strong></div>
+  <small>前日売上 ${yen(r.sales)}円</small>${item('昨日の動き',r.did)}${item('本日の予定',r.plan)}${item('今後の動き',r.next)}
+  ${mine?`<div class="row" style="justify-content:flex-start;gap:24px"><button class="text" data-e="${r.date}">直す</button><button class="text" data-d="${r.date}">消す</button></div>`:''}</div>`).join(''):'<p class="note">まだ日報がありません。</p>';
+}
+$('list').onclick=e=>{const b=e.target.closest('[data-u]');if(b)run(async()=>{who=b.dataset.u;const m=S.team.find(x=>x.uid===who);const r=await call({action:'member',uid:who,key:S.key});$('pName').textContent=m.name+'さんの日報';drawReports(r.reports);show('person')})};
+$('pList').onclick=e=>{const a=e.target.dataset;if(a.e){loadForm(a.e);show('write')}
+  if(a.d){if(e.target.textContent!=='本当に消す'){e.target.textContent='本当に消す';return}run(async()=>{S=await call({action:'remove',date:a.d});loadForm(S.today);show('mine')})}};
+const month=n=>run(async()=>{const[y,m]=S.key.split('-').map(Number),d=new Date(Date.UTC(y,m-1+n,1));const r=await call({action:'state',key:d.toISOString().slice(0,7)});S=r;drawTeam()});
+$('gSel').onchange=e=>{const group=e.target.value;run(async()=>{S=await call({action:'state',key:S.key,group});calc();drawTeam()})};
+$('prev').onclick=()=>month(-1);$('nextM').onclick=()=>month(1);
+
+/* 設定・画面切りかえ */
+$('gear').onclick=()=>{const m=S.me;$('cName').value=m.name;$('cRank').value=m.rank||'';$('cGoal').value=yen(m.goal);$('cCompany').value=m.company||'';$('cTitle').value=m.title;$('cGreet').value=m.greet||DEF_GREET;$('cClose').value=m.close||DEF_CLOSE;$('cRemind').checked=m.remind!=='0';show('conf')};
+$('conf').onsubmit=e=>{e.preventDefault();run(async()=>{S=await call({action:'profile',profile:{name:$('cName').value.trim(),rank:$('cRank').value,goal:toNum($('cGoal').value),company:$('cCompany').value.trim(),title:$('cTitle').value.trim(),greet:$('cGreet').value.trim(),close:$('cClose').value.trim(),remind:$('cRemind').checked?'1':'0'}});calc();show('write');say('設定を保存しました')})};
+function show(v){
+  view=v;const id=v==='mine'?'person':v;['write','sent','team','person','conf'].forEach(x=>$(x).hidden=x!==id);say('');
+  if(v==='team')drawTeam();$('pBack').hidden=v==='mine';
+  if(v==='mine'){$('pName').textContent='自分の記録';drawReports([...S.mine],true)}
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.v===({sent:'write',person:'team'}[v]||v)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$('toTeam').onclick=()=>show('team');$('pBack').onclick=()=>show('team');$('back').onclick=()=>show('write');
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S&&{date:$('date').value,touched,v:F.map(i=>$(i).value)});
+async function start(d){
+  try{
+    if(!DEMO){await new Promise((ok,ng)=>{const s=document.createElement('script');s.src='https://static.line-scdn.net/liff/edge/2/sdk.js';s.onload=ok;s.onerror=()=>ng(new TypeError());document.head.append(s)});
+      await liff.init({liffId:CONFIG.LIFF});if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return}}
+    GROUP=new URLSearchParams(location.search).get('g')||'';
+    S=await call({action:'state'});$('demo').hidden=!DEMO;document.querySelector('nav').hidden=false;loadForm(S.today,true);
+    if(d?.v){$('date').value=d.date;F.forEach((i,n)=>$(i).value=d.v[n]);touched=d.touched;calc()}
+    const h=location.hash.slice(1);h==='conf'?$('gear').click():show(['team','mine'].includes(h)?h:'write');
+    if(!DEMO)liff.getFriendship().then(f=>{$('friend').hidden=f.friendFlag}).catch(()=>{});
+  }catch(e){say(e instanceof TypeError?'通信できませんでした。画面を開き直してください。':e.message)}
+}
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
