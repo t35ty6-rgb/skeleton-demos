@@ -96,7 +96,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;back
 .r{border-top:1px solid var(--line);padding:16px 0}.r h3{margin:0;font-size:17px}.r h4{margin:12px 0 2px;font-size:14px;color:var(--sub)}
 .r ul{margin:0;padding-left:1.2em}
 </style>
-<div id="person" hidden><button class="text" id="pBack">みんなに戻る</button><h2 id="pName"></h2><div id="pList" style="margin-top:14px"></div></div>
+<div id="person" hidden><button class="text" id="pBack">みんなに戻る</button><h2 id="pName"></h2><div id="pList" style="margin-top:14px"></div><button class="text" id="kick" hidden></button></div>
 
 <style>
 #seg{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:8px}
@@ -343,7 +343,8 @@ function drawReports(rs,mine){
   <small>前日売上 ${yen(r.sales)}円</small>${item('昨日の動き',r.did)}${item('本日の予定',r.plan)}${item('今後の動き',r.next)}
   ${mine?`<div class="row" style="justify-content:flex-start;gap:24px"><button class="text" data-e="${r.date}">直す</button><button class="text" data-d="${r.date}">消す</button></div>`:''}</div>`).join(''):'<p class="note">まだ日報がありません。</p>';
 }
-$('list').onclick=e=>{const b=e.target.closest('[data-u]');if(b)run(async()=>{who=b.dataset.u;const m=S.team.find(x=>x.uid===who);const r=await call({action:'member',uid:who,key:S.key});$('pName').textContent=m.name+'さんの日報';drawReports(r.reports);show('person')})};
+$('list').onclick=e=>{const b=e.target.closest('[data-u]');if(b)run(async()=>{who=b.dataset.u;const m=S.team.find(x=>x.uid===who);const r=await call({action:'member',uid:who,key:S.key});$('pName').textContent=m.name+'さんの日報';drawReports(r.reports);show('person');$('kick').hidden=!S.owner||who===S.me.uid;$('kick').textContent='このチームから外す'})};
+$('kick').onclick=()=>{if($('kick').textContent!=='本当に外す'){$('kick').textContent='本当に外す';return}run(async()=>{const n=$('pName').textContent.replace(/の日報$/,'');S=await call({action:'kick',uid:who,key:S.key});show('team');say(n+'をチームから外しました。')})};
 $('pList').onclick=e=>{const a=e.target.dataset;if(a.e){loadForm(a.e);show('write')}
   if(a.d){if(e.target.textContent!=='本当に消す'){e.target.textContent='本当に消す';return}run(async()=>{S=await call({action:'remove',date:a.d});loadForm(S.today);show('mine')})}};
 const month=n=>run(async()=>{const[y,m]=S.key.split('-').map(Number),d=new Date(Date.UTC(y,m-1+n,1));const r=await call({action:'state',key:d.toISOString().slice(0,7)});S=r;drawTeam()});
@@ -373,7 +374,7 @@ $('gear').onclick=()=>{const m=S.me;$('cName').value=m.name;$('cRank').value=m.r
 $('conf').onsubmit=e=>{e.preventDefault();run(async()=>{S=await call({action:'profile',profile:{name:$('cName').value.trim(),rank:$('cRank').value,goal:toNum($('cGoal').value),company:$('cCompany').value.trim(),title:$('cTitle').value.trim(),greet:$('cGreet').value.trim(),close:$('cClose').value.trim(),remind:$('cRemind').checked?'1':'0'}});calc();show('write');say('設定を保存しました')})};
 function show(v){
   view=v;const id=v==='mine'?'person':v;['write','sent','team','person','conf','learn'].forEach(x=>$(x).hidden=x!==id);say('');
-  if(v==='team')drawTeam();$('pBack').hidden=v==='mine';
+  if(v==='team')drawTeam();$('pBack').hidden=v==='mine';$('kick').hidden=true;
   if(v==='mine'){$('pName').textContent='自分の記録';drawReports([...S.mine],true)}
   document.querySelectorAll('nav button').forEach(b=>b.dataset.v===({sent:'write',person:'team'}[v]||v)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0);
 }
