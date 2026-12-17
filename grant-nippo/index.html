@@ -95,6 +95,16 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;back
 </style>
 <div id="person" hidden><button class="text" id="pBack">みんなに戻る</button><h2 id="pName"></h2><div id="pList" style="margin-top:14px"></div></div>
 
+<style>
+#seg{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:8px}
+#seg button{flex:none;padding:0 10px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent}
+#seg [aria-pressed=true]{color:var(--hot);border-color:var(--hot)}
+.l{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}.l>div{flex:1}.l h3{margin:0;font-size:17px;line-height:1.45}
+.l p{white-space:pre-line;font-size:15px;margin-top:4px}.l input{width:26px;height:26px;min-height:26px;flex:none;accent-color:var(--hot)}
+.l a{display:inline-block;padding:8px 0;color:var(--hot);font-weight:700}.l.ok h3{color:var(--sub);text-decoration:line-through}
+</style>
+<div id="learn" hidden><div id="seg"></div><h2 id="lH" style="margin-top:14px"></h2><p id="lP" class="note"></p><div id="lL"></div></div>
+
 <form id="conf" hidden>
   <h2 style="margin:10px 0 18px">設定</h2>
   <style>#conf>div{margin-bottom:18px}</style>
@@ -111,11 +121,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;back
 </main>
 <style>
 nav{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav div{max-width:640px;margin:auto;display:grid;grid-template-columns:repeat(3,1fr)}
-nav button{min-height:60px;font-weight:700;color:var(--sub);border-top:3px solid transparent}
+nav div{max-width:640px;margin:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+nav button{font-size:15px;padding:0;min-height:60px;font-weight:700;color:var(--sub);border-top:3px solid transparent}
 nav [aria-current=page]{color:var(--hot);border-color:var(--hot)}
 </style>
-<nav hidden><div><button data-v="write">日報を書く</button><button data-v="team">みんな</button><button data-v="mine">自分の記録</button></div></nav>
+<nav hidden><div><button data-v="write">日報を書く</button><button data-v="team">みんな</button><button data-v="mine">自分の記録</button><button data-v="learn">学ぶ</button></div></nav>
 
 <script>
 {
@@ -316,16 +326,32 @@ const month=n=>run(async()=>{const[y,m]=S.key.split('-').map(Number),d=new Date(
 $('gSel').onchange=e=>{const group=e.target.value;run(async()=>{S=await call({action:'state',key:S.key,group});calc();drawTeam()})};
 $('prev').onclick=()=>month(-1);$('nextM').onclick=()=>month(1);
 
+/* 学ぶ */
+const SEG=[['start','準備','はじめにやること'],['work','仕事','仕事は、この4つ'],['event','予定','セミナー・予定'],['rule','ルール','守るルール'],['docs','資料','資料']];
+let seg='start',L=null,ok={};try{ok=JSON.parse(localStorage.getItem('nippo-start'))||{}}catch{}
+const openLearn=k=>run(async()=>{if(!L)L=(await call({action:'learn'})).lessons;seg=k;show('learn');drawLearn()});
+function drawLearn(){
+  const s=SEG.find(x=>x[0]===seg);let a=L.filter(x=>x.kind===s[1]);
+  if(seg==='event')a=a.filter(x=>!x.date||x.date>=S.today).sort((x,y)=>(x.date||'9')<(y.date||'9')?-1:1);
+  $('seg').innerHTML=SEG.map(x=>`<button data-k="${x[0]}" aria-pressed="${x[0]===seg}">${x[1]}</button>`).join('');
+  $('lH').textContent=s[2];$('lP').textContent=seg==='start'?`${a.length}個のうち ${a.filter(x=>ok[x.title]).length}個できました`:'';
+  $('lL').innerHTML=a.map((x,i)=>`<div class="l ${seg==='start'&&ok[x.title]?'ok':''}">${seg==='start'?`<input type="checkbox" id="k${i}" data-t="${esc(x.title)}" aria-label="${esc(x.title)}" ${ok[x.title]?'checked':''}>`:''}
+    <div>${x.date?`<strong style="color:var(--hot)">${jd(x.date)}</strong>`:''}<h3>${esc(x.title)}</h3>${x.body?`<p>${esc(x.body)}</p>`:''}${x.url?`<a ${x.url[0]==='#'?`href="#" data-go="${esc(x.url.slice(1))}"`:`href="${esc(x.url)}" target="_blank" rel="noopener"`}>ひらく</a>`:''}</div></div>`).join('')||'<p class="note" style="padding:16px 0">まだありません。</p>';
+}
+$('seg').onclick=e=>{const k=e.target.dataset.k;if(k){seg=k;drawLearn()}};
+$('lL').onchange=e=>{ok[e.target.dataset.t]=e.target.checked;try{localStorage.setItem('nippo-start',JSON.stringify(ok))}catch{}drawLearn()};
+$('lL').onclick=e=>{const g=e.target.dataset.go;if(!g)return;e.preventDefault();g==='conf'?$('gear').click():SEG.some(x=>x[0]===g)?openLearn(g):show(g)};
+
 /* 設定・画面切りかえ */
 $('gear').onclick=()=>{const m=S.me;$('cName').value=m.name;$('cRank').value=m.rank||'';$('cGoal').value=yen(m.goal);$('cCompany').value=m.company||'';$('cTitle').value=m.title;$('cGreet').value=m.greet||DEF_GREET;$('cClose').value=m.close||DEF_CLOSE;$('cRemind').checked=m.remind!=='0';show('conf')};
 $('conf').onsubmit=e=>{e.preventDefault();run(async()=>{S=await call({action:'profile',profile:{name:$('cName').value.trim(),rank:$('cRank').value,goal:toNum($('cGoal').value),company:$('cCompany').value.trim(),title:$('cTitle').value.trim(),greet:$('cGreet').value.trim(),close:$('cClose').value.trim(),remind:$('cRemind').checked?'1':'0'}});calc();show('write');say('設定を保存しました')})};
 function show(v){
-  view=v;const id=v==='mine'?'person':v;['write','sent','team','person','conf'].forEach(x=>$(x).hidden=x!==id);say('');
+  view=v;const id=v==='mine'?'person':v;['write','sent','team','person','conf','learn'].forEach(x=>$(x).hidden=x!==id);say('');
   if(v==='team')drawTeam();$('pBack').hidden=v==='mine';
   if(v==='mine'){$('pName').textContent='自分の記録';drawReports([...S.mine],true)}
   document.querySelectorAll('nav button').forEach(b=>b.dataset.v===({sent:'write',person:'team'}[v]||v)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0);
 }
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>b.dataset.v==='learn'?openLearn(seg):show(b.dataset.v));
 $('toTeam').onclick=()=>show('team');$('pBack').onclick=()=>show('team');$('back').onclick=()=>show('write');
 const hot=window.claude?.hot;hot?.snapshot?.(()=>S&&{date:$('date').value,touched,v:F.map(i=>$(i).value)});
 async function start(d){
@@ -335,7 +361,7 @@ async function start(d){
     GROUP=new URLSearchParams(location.search).get('g')||'';
     S=await call({action:'state'});$('demo').hidden=!DEMO;document.querySelector('nav').hidden=false;loadForm(S.today,true);
     if(d?.v){$('date').value=d.date;F.forEach((i,n)=>$(i).value=d.v[n]);touched=d.touched;calc()}
-    const h=location.hash.slice(1);h==='conf'?$('gear').click():show(['team','mine'].includes(h)?h:'write');
+    const h=location.hash.slice(1);h==='conf'?$('gear').click():show(['team','mine'].includes(h)?h:'write');if(SEG.some(x=>x[0]===h))openLearn(h);
     if(!DEMO)liff.getFriendship().then(f=>{$('friend').hidden=f.friendFlag}).catch(()=>{});
   }catch(e){say(e instanceof TypeError?'通信できませんでした。画面を開き直してください。':e.message)}
 }
