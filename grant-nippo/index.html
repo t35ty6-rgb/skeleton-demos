@@ -59,6 +59,12 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;back
 .ck button{flex:none;min-width:64px;border:1px solid #b9aea8;border-radius:8px;font-weight:700;font-size:15px}
 .ck [aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}.ck .y[aria-pressed=true]{background:var(--hot);border-color:var(--hot)}
 #zb .who{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}#zb .who button{border:1px solid #b9aea8;border-radius:8px;padding:0 14px;font-weight:700}#zb .who [aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+#pl .pr{position:relative;border:1px solid var(--line);border-radius:12px;padding:12px 40px 12px 12px;margin-bottom:12px;background:#fff}
+#pl .ln{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:center}#pl .ln+.ln{margin-top:8px}
+#pl .ln span{font-size:14px;font-weight:700;color:var(--sub)}#pl .ln.go span{color:var(--hot)}
+#pl textarea{min-height:44px;height:44px;font-size:16px;padding:9px 10px;resize:none;overflow:hidden;line-height:1.5}
+#pl .g{border-color:var(--hot);background:#fff8f5;font-weight:700}#pl .g.empty{border-style:dashed;font-weight:500}
+#pl .n{position:absolute;left:-1px;top:-1px}#pl .x{position:absolute;right:6px;top:6px;min-height:32px;width:32px;color:var(--sub);font-size:20px}
 .ck input{width:26px;height:26px;min-height:26px;flex:none;accent-color:var(--hot)}
 </style>
 <div id="write" hidden>
@@ -73,9 +79,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;back
     <p class="note" style="margin:4px 0 8px">「できた」は昨日の動きに、「まだ」は本日の予定に入ります。</p><div id="ckL"></div></section>
   <section><label for="did">昨日の動き</label><textarea id="did" placeholder="1行に1つ"></textarea></section>
   <section><label for="fix">気づき・次に変えること</label><textarea id="fix" style="min-height:76px" placeholder="うまくいったこと、次はこうすること"></textarea></section>
-  <section><label for="plan">本日の予定</label><div id="zs" hidden><div id="zb"></div></div><p class="note" id="lastFix" style="margin-bottom:8px" hidden></p><textarea id="plan" placeholder="1行に1つ"></textarea></section>
+  <section><label>本日の予定と着地点</label><div id="zs" hidden><div id="zb"></div></div><p class="note" id="lastFix" style="margin-bottom:8px" hidden></p><p class="note" style="margin-bottom:10px">やることごとに「どうなったら成功か（着地点）」を書きます。</p><div id="pl"></div><button class="text" id="plAdd">＋ 予定を足す</button><textarea id="plan" hidden></textarea></section>
   <section><label for="next">今後の動き</label><textarea id="next" style="min-height:76px"></textarea></section>
-  <section><label for="must">今日やり切ること</label><textarea id="must" style="min-height:64px" placeholder="これだけは必ずやる、と決めたこと"></textarea></section>
+  <section hidden><label for="must">今日やり切ること</label><textarea id="must" style="min-height:64px" placeholder="これだけは必ずやる、と決めたこと"></textarea></section>
   <section><label for="say">みんなへ一言</label><textarea id="say" style="min-height:76px" placeholder="伝えたいこと、応援、うれしかったこと"></textarea></section>
   <button class="main" id="save">記録する</button>
   <p style="text-align:center;margin-top:8px"><button class="text" id="rest"></button></p>
@@ -191,7 +197,10 @@ function lines(s) {
 // 前回の予定のできた・まだ。1行に1つ「1:できたこと」「0:まだのこと」で記録する
 function checks(r) { return String(r.check || '').split('\n').filter(function (x) { return /^[01]:./.test(x); }).map(function (x) { return { ok: x[0] === '1', t: x.slice(2) }; }); }
 // できた予定と同じ行は、カードで2回出さない
-function didRest(r) { var d = checks(r).filter(function (c) { return c.ok; }).map(function (c) { return c.t; }); return lines(r.did).filter(function (x) { return d.indexOf(x) < 0; }); }
+function didRest(r) { var d = checks(r).filter(function (c) { return c.ok; }).map(function (c) { return splitGoal(c.t)[0]; }); return lines(r.did).filter(function (x) { return d.indexOf(x) < 0; }); }
+// 予定の1行は「やること ⇒ 着地点（ゴール）」。ゴールが無ければやることだけ
+var GOAL = ' ⇒ ';
+function splitGoal(x) { var i = String(x).indexOf('⇒'); return i < 0 ? [String(x).trim(), ''] : [String(x).slice(0, i).trim(), String(x).slice(i + 1).trim()]; }
 function nameKey(s) { return String(s || '').normalize('NFKC').replace(/\s/g, ''); }
 // r:日報 m:メンバー
 function buildText(r, m) {
@@ -300,12 +309,18 @@ function drawSend(){
   if(!d&&asked){$('sentH').textContent='グループに送れましたか？';$('sentP').textContent='送れていたら、下のボタンで完了です。';$('send').textContent='送れた（完了にする）';$('again').hidden=false;$('again').textContent='まだなので、もう一度開く'}
 }
 const ul=l=>`<ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
-const secs=r=>{const c=checks(r),a=[];if(c.length)a.push([`前回の予定　${c.filter(x=>x.ok).length} / ${c.length} できた`,`<p style="margin-top:6px">${c.map(x=>(x.ok?'✓ ':'まだ　')+esc(x.t)).join('<br>')}</p>`]);
-  [['昨日の動き',didRest(r)],['気づき・次に変えること',lines(r.fix)],['本日の予定',lines(r.plan)],['今後の動き',lines(r.next)],['今日やり切ること',lines(r.must)],['みんなへ一言',lines(r.say)]].forEach(([h,l])=>{if(l.length)a.push([h,ul(l)])});return a};
-function drawCard(r){
-  const t=r.first+r.second,p=r.goal>0?Math.round(t/r.goal*100):0,mo=Number(r.key.slice(5)),row=(l,v)=>`<div class="cr"><span>${l}</span><span>${yen(v)}円</span></div>`;
-  $('card').innerHTML=`<div class="ch">日報　${jd(r.date)}${S.me.company?'　'+esc(S.me.company):''}<h3>${esc(S.me.name)}　${esc(S.me.rank||'')}</h3></div><b class="hot">${esc(r.title||'今月の挑戦')}</b><p class="ct">合計 ${yen(t)}円</p><div class="cb"><i style="width:${Math.max(1,Math.min(100,p))}%"></i></div><small>${p}%${r.goal>t?'　残 '+yen(r.goal-t)+'円':'　達成'}</small>${row('前日売上',r.sales)}${row(mo+'月前半',r.first)}${row(mo+'月後半',r.second)}`+
-    secs(r).map(([h,l])=>`<hr><b class="hot">${h}</b>${l}`).join('');
+const secs=r=>{const c=checks(r),a=[],pg=lines(r.plan).map(splitGoal);if(pg.length)a.push(['今日やることと着地点',goalList(pg)]);if(c.length)a.push([`前回の予定　${c.filter(x=>x.ok).length} / ${c.length} できた`,`<p style="margin-top:6px">${c.map(x=>(x.ok?'✓ ':'まだ　')+esc(splitGoal(x.t)[0])).join('<br>')}</p>`]);
+  [['昨日の動き',didRest(r)],['気づき・次に変えること',lines(r.fix)],['本日の予定',null],['今後の動き',lines(r.next)],['今日やり切ること',lines(r.must)],['みんなへ一言',lines(r.say)]].forEach(([h,l])=>{if(h==='本日の予定')return;if(l.length)a.push([h,ul(l)])});return a};
+const goalList=p=>p.map(([t,g])=>`<div style="margin-top:10px;padding:10px 12px;background:#fff8f5;border-radius:8px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 8px"><small style="font-weight:700">やること</small><span>${esc(t)}</span>${g?`<small style="font-weight:700;color:var(--hot)">着地点 →</small><b>${esc(g)}</b>`:''}</div>`).join('');
+function drawCard(r){ // グループに出るカードと同じ形（いつもの日報の順番・見出し）
+  const m=S.me,t=r.first+r.second,rest=r.goal-t,p=r.goal>0?Math.round(t/r.goal*100):0,mo=Number(r.key.slice(5)),row=(l,v,c)=>`<div class="cr"${c?' style="font-weight:700;font-size:18px;margin-top:10px"':''}><span>${l}</span><span${c==2?' class="hot"':''}>${v}</span></div>`;
+  const h=(x)=>`<b class="hot" style="display:block;margin-top:18px">${x}</b>`,li=l=>l.map(x=>`<div style="margin-top:4px">◎${esc(x)}</div>`).join(''),ck=checks(r),pl=lines(r.plan).map(splitGoal);
+  $('card').innerHTML=`<div class="ch"><small style="color:#ffe3d9">日報　${jd(r.date)}</small><h3>${m.company?esc(m.company)+'⭐️':''}${esc(m.name)}${esc(m.rank||'')}</h3><div>${esc(r.title||'今月の挑戦')}　${mo}月1日〜${mo}月${lastDay(r.key)}日</div></div>
+  <p style="white-space:pre-line">${esc(m.greet||DEF_GREET)}</p><hr>${row('前日売上',yen(r.sales)+'円')}${row(mo+'月前半',yen(r.first)+'円')}${row(mo+'月後半',yen(r.second)+'円')}${row('合計',yen(t)+'円',1)}<div class="cb"><i style="width:${Math.max(1,Math.min(100,p))}%"></i></div>${row(rest>0?'残':'達成🎉',(rest>0?yen(rest):'＋'+yen(-rest))+'円',2)}<hr>`+
+  ((lines(r.did).length||ck.length)?h('♡昨日の動き♡')+(ck.length?`<small>前回の予定　${ck.filter(c=>c.ok).length} / ${ck.length} できた</small>`:'')+li(lines(r.did)):'')+
+  (pl.length?h('♡本日の予定♡')+pl.map(([x,g])=>`<div style="margin-top:8px">◎${esc(x)}${g?`<div class="hot" style="font-weight:700;padding-left:1em">着地点　${esc(g)}</div>`:''}</div>`).join(''):'')+
+  [['【今後の動き】',r.next],['【気づき】',r.fix],['【今日やり切ること】',r.must],['【みんなへ一言】',r.say]].map(([x,v])=>lines(v).length?h(x)+`<div style="white-space:pre-line">${esc(lines(v).join('\n'))}</div>`:'').join('')+
+  `<p style="white-space:pre-line;margin-top:18px">${esc(m.close||DEF_CLOSE)}</p>`;
 }
 function openSent(r){lastReport=r;asked=false;$('out').textContent=buildText(r,S.me);const c=cardG();$('card').hidden=$('cardH').hidden=!c;$('out').hidden=!!c;if(c)drawCard(r);show('sent');drawSend()}
 
@@ -313,9 +328,20 @@ function openSent(r){lastReport=r;asked=false;$('out').textContent=buildText(r,S
 const F=['sales','first','second','did','plan','next','fix','must','say'];
 let CK=[];                                                  // 前回の予定 [{t,ok:true/false/null}]
 const DK='nippo-done',dones=()=>{try{const x=JSON.parse(localStorage.getItem(DK));return x&&x.l?x:{l:[]}}catch{return{l:[]}}};
-const putIn=(id,t,on)=>{const l=lines($(id).value),h=l.includes(t);if(on&&!h)l.push(t);$(id).value=(on?l:l.filter(x=>x!==t)).join('\n')};
-function setCk(c,ok){c.ok=c.ok===ok?null:ok;putIn('did',c.t,c.ok===true);putIn('plan',c.t,c.ok===false)}
-function drawCk(){$('ckS').hidden=!CK.length;$('ckL').innerHTML=CK.map((c,i)=>`<div class="ck"><span>${esc(c.t)}</span><button class="y" data-i="${i}" data-o="1" aria-pressed="${c.ok===true}" aria-label="${esc(c.t)} できた">できた</button><button data-i="${i}" data-o="0" aria-pressed="${c.ok===false}" aria-label="${esc(c.t)} まだ">まだ</button></div>`).join('');
+const putIn=(id,t,on)=>{const k=x=>splitGoal(x)[0],l=lines($(id).value),h=l.some(x=>k(x)===k(t));if(on&&!h)l.push(t);$(id).value=(on?l:l.filter(x=>k(x)!==k(t))).join('\n')};
+function setCk(c,ok){c.ok=c.ok===ok?null:ok;putIn('did',splitGoal(c.t)[0],c.ok===true);putIn('plan',c.t,c.ok===false);drawPlan()}
+/* 本日の予定：やること｜着地点 を横に並べて書く。中身は #plan に「やること ⇒ 着地点」で入れる */
+function drawPlan(){
+  const rows=lines($('plan').value).map(splitGoal);if(!rows.length||rows[rows.length-1][0])rows.push(['','']);
+  $('pl').innerHTML=rows.map(([t,g],i)=>`<div class="pr"><div class="ln"><span>やること</span><textarea data-i="${i}" data-k="t" aria-label="やること${i+1}" placeholder="例）Aさんと会う">${esc(t)}</textarea></div><div class="ln go"><span>着地点 →</span><textarea class="g ${g?'':'empty'}" data-i="${i}" data-k="g" aria-label="やること${i+1}の着地点" placeholder="どうなったら成功？">${esc(g)}</textarea></div><button class="x" data-x="${i}" aria-label="${i+1}つ目を消す">×</button></div>`).join('');
+  fit();
+}
+const fit=()=>$('pl').querySelectorAll('textarea').forEach(x=>{x.style.height='44px';x.style.height=Math.max(44,x.scrollHeight+2)+'px'});
+const syncPlan=()=>{$('plan').value=[...$('pl').querySelectorAll('.pr')].map(r=>{const[t,g]=[...r.querySelectorAll('textarea')].map(x=>x.value.replace(/\s*\n\s*/g,' ').replace(/⇒/g,'→').trim());return t?(g?t+GOAL+g:t):''}).filter(Boolean).join('\n');saveDraft()};
+$('pl').oninput=e=>{e.target.style.height='44px';e.target.style.height=Math.max(44,e.target.scrollHeight+2)+'px';if(e.target.dataset.k==='g')e.target.classList.toggle('empty',!e.target.value.trim());syncPlan();const rs=$('pl').querySelectorAll('.pr');if(rs[rs.length-1].querySelector('textarea').value.trim()){$('pl').insertAdjacentHTML('beforeend','');}};
+$('pl').onclick=e=>{const x=e.target.dataset.x;if(x==null)return;$('pl').querySelectorAll('.pr')[x].remove();syncPlan();drawPlan()};
+$('plAdd').onclick=()=>{syncPlan();$('plan').value+=($('plan').value?'\n':'')+' ';drawPlan();const t=$('pl').querySelectorAll('.pr');t[t.length-1].querySelector('textarea').focus()};
+function drawCk(){$('ckS').hidden=!CK.length;$('ckL').innerHTML=CK.map((c,i)=>`<div class="ck"><span>${esc(splitGoal(c.t)[0])}${splitGoal(c.t)[1]?`<small style="display:block">着地点：${esc(splitGoal(c.t)[1])}</small>`:''}</span><button class="y" data-i="${i}" data-o="1" aria-pressed="${c.ok===true}" aria-label="${esc(c.t)} できた">できた</button><button data-i="${i}" data-o="0" aria-pressed="${c.ok===false}" aria-label="${esc(c.t)} まだ">まだ</button></div>`).join('');
   const b=before(),f=b?lines(b.fix):[];$('lastFix').hidden=!f.length;$('lastFix').textContent='前回の気づき：'+f.join('、')}
 const before=()=>S.mine.find(r=>r.date<$('date').value);
 function base(){const k=periodOf($('date').value).key;return S.mine.find(r=>r.date<$('date').value&&r.key===k)||{first:0,second:0}}
@@ -330,7 +356,7 @@ function drawZoom(){
   const ws=[...new Set(Z.tasks.map(t=>t.who))],w=zMine();
   if(w&&zIn!==w){                                   // 自分のやることを、本日の予定に自動で入れる（入れ替えたときは前の人の分を外す）
     if(zIn)Z.tasks.filter(t=>t.who===zIn).forEach(t=>putIn('plan',t.what,false));
-    Z.tasks.filter(t=>t.who===w).forEach(t=>putIn('plan',t.what,true));zIn=w;saveDraft()}
+    Z.tasks.filter(t=>t.who===w).forEach(t=>putIn('plan',t.what,true));zIn=w;saveDraft();drawPlan()}
   $('zb').innerHTML=w&&!zPick?`<p class="note" style="margin-bottom:8px">朝のZoomで決まった、${esc(w)}さんのやることを入れました。<button class="text" data-p="1" style="min-height:32px">名前が違う</button></p>`
     :`<p class="note" style="margin-bottom:6px">${w?'自分の名前を選んでください。':'朝のZoomのやることを入れます。自分の名前を選んでください。'}</p><div class="who">${ws.map(x=>`<button data-w="${esc(x)}" aria-pressed="${x===w}">${esc(x)}</button>`).join('')}</div>`;
 }
@@ -348,7 +374,7 @@ function loadForm(date,draft){
   CK=b?[...new Set([...lines(b.must),...lines(b.plan)])].map(t=>{const w=was.find(x=>x.t===t);return{t,ok:w?w.ok:null}}):[];
   if(!r)CK.forEach(c=>{if(dn.includes(c.t))setCk(c,true)});      // 昼間にチェックした分は、はじめから「できた」
   if(draft)try{const d=JSON.parse(localStorage.getItem('nippo-draft'));if(d&&d.date===date){F.forEach((i,n)=>$(i).value=d.v[n]||'');touched=d.touched;if(d.ck)CK.forEach(c=>{const w=d.ck.find(x=>x.t===c.t);if(w)c.ok=w.ok})}}catch{}
-  drawCk();calc();drawZoom();
+  drawCk();calc();drawZoom();drawPlan();
 }
 function calc(){
   const p=periodOf($('date').value),m=Number(p.key.slice(5)),b=base();
