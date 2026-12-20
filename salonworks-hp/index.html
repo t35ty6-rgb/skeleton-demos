@@ -160,6 +160,26 @@ img,video{display:block;max-width:100%}
   .pcd .r3 div{font-size:13px}.pcd .r3 div i{width:60px;height:60px}
   .pcd .pr strong{font-size:56px}.pcd .pr a{padding:15px 22px;font-size:15px}
 }
+
+.hl .pl,.hl .sp{position:absolute;left:0;right:0;top:calc(34px + 2.72*clamp(23px,6.6vw,46px));list-style:none;margin:0;padding:0}
+.hl .pl li,.hl .sp li{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5;margin-bottom:5px;opacity:0;font-weight:500}
+.hl .pl li{color:#5a524c}
+.hl .pl li i{flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;background:#D9D2CA;color:#fff;font-style:normal;font-size:11px;font-weight:700;display:grid;place-items:center}
+.hl .sp li{color:var(--mute);transition:color .3s}
+.hl .sp li i{flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;border:1.5px solid #D9D2CA;color:var(--mute);font-style:normal;font-family:var(--en);font-size:11px;font-weight:600;display:grid;place-items:center;transition:all .3s}
+.hl .sp li.on{color:var(--ink);font-weight:700}
+.hl .sp li.on i{background:var(--or);border-color:var(--or);color:#fff;transform:scale(1.12)}
+.hl .sp li.dn{color:var(--sub)}
+.hl .sp li.dn i{border-color:var(--or);color:var(--or)}
+.head{height:220px}
+.vis{top:350px}
+@media(min-width:900px){
+  .hl .pl,.hl .sp{top:calc(52px + 2.72*clamp(36px,3.6vw,54px))}
+  .hl .pl li,.hl .sp li{font-size:17px;margin-bottom:12px;gap:12px}
+  .hl .pl li i,.hl .sp li i{width:26px;height:26px;font-size:13px}
+  .head{height:420px;top:calc(50% - 170px)}
+  .vis{top:84px}
+}
 </style>
 <div class="seq" id="top">
  <div class="stage" id="stage">
@@ -431,9 +451,19 @@ const CH=[
   notes:[['メ','#F5B400','メモ','昨日','あのお客さまにフォローの連絡…また今度'],['メ','#F5B400','メモ','3日前','次回のご案内、まだ送れていない']],
   pc:[['営業のあとでは','手が回らない']],ok:[['予約が入ったら','<b>自動でストップ</b>']]}
 ];
+const PP=[
+ ['お客さまがネットで探しても、メニューや料金が見つからない','「どこで見られますか？」とDMで聞かれる'],
+ ['施術中は、電話に出られない','折り返したときには、もうほかのお店に決まっている'],
+ ['当日キャンセルで、予定がぽっかり空く','誰に声をかけるか、探すだけで時間がかかる'],
+ ['来店のあとのフォローまで、手が回らない','気づけば、何か月も来ていない']];
+const SS=[
+ [['お店のホームページを、こちらで作ります',0],['メニューと料金が、スマホでひと目で分かる',.25],['「LINEで予約する」ボタンから、そのまま予約へ',.8]],
+ [['お客さまが、LINEで「予約する」を押す',0],['空いている日時を選ぶだけ',.36],['予約完了。予約表にも自動で入ります',.72]],
+ [['空いた時間に、管理画面で「お誘い」を押す',0],['来てくれそうなお客さまのLINEに、案内が届く',.12],['「ご予約はこちら」から、その時間に予約が入る',.55]],
+ [['友だち追加のすぐあとに、自動でごあいさつ',0],['3日後・7日後…と、案内が順番に届く',.2],['予約が入ったら、それ以上は届かない',.44]]];
 const head=$('#head'),chips=$('#chips');
 const sp=(t)=>{let h='',inTag=false,buf='';for(const ch of t){if(ch==='<'){inTag=true;buf='<';continue}if(inTag){buf+=ch;if(ch==='>'){inTag=false;h+=buf;buf=''}continue}h+=`<span class="c">${ch}</span>`}return h};
-head.innerHTML=CH.map((c,i)=>`<div class="hl"><p class="k"><b>0${i+1}</b>　お悩み</p><h2 class="pn">${c.pain.map(l=>`<span style="position:relative;display:inline-block">${sp(l)}<i class="st"></i></span>`).join('<br>')}</h2><h2 class="sl">${c.sol.map(sp).join('<br>')}</h2><p class="sb">${c.sub}</p></div>`).join('')
+head.innerHTML=CH.map((c,i)=>`<div class="hl"><p class="k"><b>0${i+1}</b>　お悩み</p><h2 class="pn">${c.pain.map(l=>`<span style="position:relative;display:inline-block">${sp(l)}<i class="st"></i></span>`).join('<br>')}</h2><ul class="pl">${PP[i].map(t=>`<li><i>×</i>${t}</li>`).join('')}</ul><h2 class="sl">${c.sol.map(sp).join('<br>')}</h2><ol class="sp">${SS[i].map((t,j)=>`<li><i>${j+1}</i>${t[0]}</li>`).join('')}</ol></div>`).join('')
  +`<div class="hl"><p class="k" style="color:var(--or)">まとめて解決</p><h2 class="sl">${sp('4つの困りごとを、')}<br>${sp('<em>ひとつ</em>で。')}</h2><p class="sb">ホームページ・LINE配信・予約システムが、最初からつながっています。</p></div>`;
 chips.innerHTML='';const __x=CH.map((c,i)=>c.pc.map(x=>`<div class="chip pn" data-c="${i}"><small>${x[0]}</small>${x[1]}</div>`).join('')+c.ok.map(x=>`<div class="chip ok" data-o="${i}"><small>${x[0]}</small>${x[1]}</div>`).join('')).join('');
 const HL=$$('.hl'),pcs=CH.map((c,i)=>$$(`.chip[data-c="${i}"]`)),oks=CH.map((c,i)=>$$(`.chip[data-o="${i}"]`));
@@ -477,13 +507,14 @@ function render(p){
     else if(u<.52){from=0;to=ci+1;mixT=E(fsol)}
     else layer=ci+1;
     // headline
-    const h=HL[ci];h.style.visibility='visible';const pn=h.querySelector('.pn'),sl=h.querySelector('.sl'),sb=h.querySelector('.sb');
+    const h=HL[ci];h.style.visibility='visible';const pn=h.querySelector('.pn'),sl=h.querySelector('.sl'),pl=h.querySelector('.pl'),spl=h.querySelector('.sp');
     chars(pn,.0,.12,u);
     const po=E(cl(u,.42,.48));pn.style.opacity=1-po;pn.style.transform=`translateY(${-po*24}px)`;
     chars(sl,.48,.6,u);const so=E(cl(u,.94,1));sl.style.opacity=(u>.47?1:0)*(1-so);sl.style.transform=`translateY(${-so*20}px)`;
-    const sk=O(cl(u,.56,.64));sb.style.opacity=sk*(1-so);sb.style.transform=`translateY(${(1-sk)*12-so*20}px)`;
+    [...pl.children].forEach((li,j)=>{const k=O(cl(u,.1+j*.08,.18+j*.08));li.style.opacity=k*(1-po);li.style.transform=`translateY(${(1-k)*12-po*16}px)`});
+    const vv=cl(u,.52,.92);[...spl.children].forEach((li,j)=>{const k=O(cl(u,.54+j*.03,.62+j*.03));li.style.opacity=k*(1-so);li.style.transform=`translateY(${(1-k)*12-so*16}px)`;const on=vv>=SS[ci][j][1]&&(j===2||vv<SS[ci][j+1][1]);li.classList.toggle('on',on);li.classList.toggle('dn',!on&&vv>=SS[ci][j][1])});
     h.querySelector('.k').style.opacity=1-so;
-    h.querySelector('.k').innerHTML=u<.46?`<b>0${ci+1}</b>　こんなお悩み`:`<b>0${ci+1}</b>　SalonWorksなら`;h.querySelector('.k').style.color=u<.46?'':'var(--or)';
+    h.querySelector('.k').innerHTML=u<.46?`<b>0${ci+1}</b>　よくあるお悩み`:`<b>0${ci+1}</b>　SalonWorksでの解決方法`;h.querySelector('.k').style.color=u<.46?'':'var(--or)';
     // notifications
     $$('#ns .nn').forEach((n,j)=>{const k=O(cl(u,.06+j*.09,.13+j*.09));n.style.opacity=k;n.style.transform=`translateY(${(1-k)*-24}px) scale(${.94+.06*k})`});
     if(c.shake&&u<.42){let am=0;for(let j=0;j<4;j++)am=Math.max(am,1-Math.abs(u-(.09+j*.09))/.03);shake=Math.sin(u*400)*4*Math.max(0,am)}
